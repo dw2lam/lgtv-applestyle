@@ -197,4 +197,13 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 
 /* Night: a shade over everything. Slow to come, quick to go. */
 #shade { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
-.dim #shade { opacity: .75; transition: opacity 8s ease-in-out; }
+.dim #shade { opacity: var(--shade, .75); transition: opacity 8s ease-in-out; }
+/* Asleep: black versions of the photos over the wallpaper, without the clock and weather unless asked for. */
+#night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.asleep #night { opacity: 1; transition: opacity 6s ease-in-out; }
+#dark { width: 100%; height: 100%; opacity: 0; transition: opacity 3s ease-in-out; }
+#dark.on { opacity: 1; }
+#ambient { transition: opacity .4s ease; }
+.asleep #ambient { opacity: 0; transition: opacity 6s ease-in-out; }
+.asleep.sleep-info #ambient { opacity: .3; }
+.asleep .widget { color: #fff !important; }

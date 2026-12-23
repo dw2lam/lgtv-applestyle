@@ -44,8 +44,484 @@
       "key": "nightDim",
       "type": "toggle",
       "label": "Dim at night",
-      "help": "From 9 PM to 7 AM, the wallpaper dims after 5 minutes without a button press. Any button brings it back.",
+      "help": "The wallpaper dims when nobody is using the TV. Any button brings it back.",
       "default": true
+    },
+    {
+      "key": "dimFrom",
+      "type": "select",
+      "label": "Dim from",
+      "default": "21",
+      "options": [
+        {
+          "value": "0",
+          "label": "12 AM"
+        },
+        {
+          "value": "1",
+          "label": "1 AM"
+        },
+        {
+          "value": "2",
+          "label": "2 AM"
+        },
+        {
+          "value": "3",
+          "label": "3 AM"
+        },
+        {
+          "value": "4",
+          "label": "4 AM"
+        },
+        {
+          "value": "5",
+          "label": "5 AM"
+        },
+        {
+          "value": "6",
+          "label": "6 AM"
+        },
+        {
+          "value": "7",
+          "label": "7 AM"
+        },
+        {
+          "value": "8",
+          "label": "8 AM"
+        },
+        {
+          "value": "9",
+          "label": "9 AM"
+        },
+        {
+          "value": "10",
+          "label": "10 AM"
+        },
+        {
+          "value": "11",
+          "label": "11 AM"
+        },
+        {
+          "value": "12",
+          "label": "12 PM"
+        },
+        {
+          "value": "13",
+          "label": "1 PM"
+        },
+        {
+          "value": "14",
+          "label": "2 PM"
+        },
+        {
+          "value": "15",
+          "label": "3 PM"
+        },
+        {
+          "value": "16",
+          "label": "4 PM"
+        },
+        {
+          "value": "17",
+          "label": "5 PM"
+        },
+        {
+          "value": "18",
+          "label": "6 PM"
+        },
+        {
+          "value": "19",
+          "label": "7 PM"
+        },
+        {
+          "value": "20",
+          "label": "8 PM"
+        },
+        {
+          "value": "21",
+          "label": "9 PM"
+        },
+        {
+          "value": "22",
+          "label": "10 PM"
+        },
+        {
+          "value": "23",
+          "label": "11 PM"
+        }
+      ]
+    },
+    {
+      "key": "dimTo",
+      "type": "select",
+      "label": "Dim to",
+      "default": "25",
+      "options": [
+        {
+          "value": "75",
+          "label": "75%"
+        },
+        {
+          "value": "50",
+          "label": "50%"
+        },
+        {
+          "value": "25",
+          "label": "25%"
+        },
+        {
+          "value": "10",
+          "label": "10%"
+        }
+      ]
+    },
+    {
+      "key": "nightSleep",
+      "type": "toggle",
+      "label": "Sleep at night",
+      "help": "Later at night the TV goes darker still: black versions of the photos that keep changing, or no picture at all. Any button wakes it.",
+      "default": true
+    },
+    {
+      "key": "sleepFrom",
+      "type": "select",
+      "label": "Sleep from",
+      "default": "0",
+      "options": [
+        {
+          "value": "0",
+          "label": "12 AM"
+        },
+        {
+          "value": "1",
+          "label": "1 AM"
+        },
+        {
+          "value": "2",
+          "label": "2 AM"
+        },
+        {
+          "value": "3",
+          "label": "3 AM"
+        },
+        {
+          "value": "4",
+          "label": "4 AM"
+        },
+        {
+          "value": "5",
+          "label": "5 AM"
+        },
+        {
+          "value": "6",
+          "label": "6 AM"
+        },
+        {
+          "value": "7",
+          "label": "7 AM"
+        },
+        {
+          "value": "8",
+          "label": "8 AM"
+        },
+        {
+          "value": "9",
+          "label": "9 AM"
+        },
+        {
+          "value": "10",
+          "label": "10 AM"
+        },
+        {
+          "value": "11",
+          "label": "11 AM"
+        },
+        {
+          "value": "12",
+          "label": "12 PM"
+        },
+        {
+          "value": "13",
+          "label": "1 PM"
+        },
+        {
+          "value": "14",
+          "label": "2 PM"
+        },
+        {
+          "value": "15",
+          "label": "3 PM"
+        },
+        {
+          "value": "16",
+          "label": "4 PM"
+        },
+        {
+          "value": "17",
+          "label": "5 PM"
+        },
+        {
+          "value": "18",
+          "label": "6 PM"
+        },
+        {
+          "value": "19",
+          "label": "7 PM"
+        },
+        {
+          "value": "20",
+          "label": "8 PM"
+        },
+        {
+          "value": "21",
+          "label": "9 PM"
+        },
+        {
+          "value": "22",
+          "label": "10 PM"
+        },
+        {
+          "value": "23",
+          "label": "11 PM"
+        }
+      ]
+    },
+    {
+      "key": "sleepShow",
+      "type": "select",
+      "label": "While asleep",
+      "default": "photos",
+      "options": [
+        {
+          "value": "photos",
+          "label": "Dark Photos"
+        },
+        {
+          "value": "off",
+          "label": "Screen Off"
+        }
+      ]
+    },
+    {
+      "key": "sleepLevel",
+      "type": "select",
+      "label": "Photo brightness while asleep",
+      "default": "28",
+      "options": [
+        {
+          "value": "45",
+          "label": "Brighter"
+        },
+        {
+          "value": "28",
+          "label": "Dark"
+        },
+        {
+          "value": "14",
+          "label": "Darkest"
+        }
+      ]
+    },
+    {
+      "key": "sleepEvery",
+      "type": "select",
+      "label": "Change photo while asleep every",
+      "default": "300",
+      "options": [
+        {
+          "value": "60",
+          "label": "1 minute"
+        },
+        {
+          "value": "120",
+          "label": "2 minutes"
+        },
+        {
+          "value": "300",
+          "label": "5 minutes"
+        },
+        {
+          "value": "600",
+          "label": "10 minutes"
+        },
+        {
+          "value": "1800",
+          "label": "30 minutes"
+        },
+        {
+          "value": "3600",
+          "label": "1 hour"
+        }
+      ]
+    },
+    {
+      "key": "sleepBacklight",
+      "type": "select",
+      "label": "Backlight while asleep",
+      "help": "The level it had comes back when the TV wakes.",
+      "default": "10",
+      "options": [
+        {
+          "value": "keep",
+          "label": "Unchanged"
+        },
+        {
+          "value": "50",
+          "label": "50%"
+        },
+        {
+          "value": "25",
+          "label": "25%"
+        },
+        {
+          "value": "10",
+          "label": "10%"
+        },
+        {
+          "value": "0",
+          "label": "Lowest"
+        }
+      ]
+    },
+    {
+      "key": "sleepInfo",
+      "type": "toggle",
+      "label": "Show clock and weather while asleep",
+      "help": "Dimly.",
+      "default": false
+    },
+    {
+      "key": "wakeAt",
+      "type": "select",
+      "label": "Wake at",
+      "help": "Ends both dimming and sleep.",
+      "default": "9",
+      "options": [
+        {
+          "value": "0",
+          "label": "12 AM"
+        },
+        {
+          "value": "1",
+          "label": "1 AM"
+        },
+        {
+          "value": "2",
+          "label": "2 AM"
+        },
+        {
+          "value": "3",
+          "label": "3 AM"
+        },
+        {
+          "value": "4",
+          "label": "4 AM"
+        },
+        {
+          "value": "5",
+          "label": "5 AM"
+        },
+        {
+          "value": "6",
+          "label": "6 AM"
+        },
+        {
+          "value": "7",
+          "label": "7 AM"
+        },
+        {
+          "value": "8",
+          "label": "8 AM"
+        },
+        {
+          "value": "9",
+          "label": "9 AM"
+        },
+        {
+          "value": "10",
+          "label": "10 AM"
+        },
+        {
+          "value": "11",
+          "label": "11 AM"
+        },
+        {
+          "value": "12",
+          "label": "12 PM"
+        },
+        {
+          "value": "13",
+          "label": "1 PM"
+        },
+        {
+          "value": "14",
+          "label": "2 PM"
+        },
+        {
+          "value": "15",
+          "label": "3 PM"
+        },
+        {
+          "value": "16",
+          "label": "4 PM"
+        },
+        {
+          "value": "17",
+          "label": "5 PM"
+        },
+        {
+          "value": "18",
+          "label": "6 PM"
+        },
+        {
+          "value": "19",
+          "label": "7 PM"
+        },
+        {
+          "value": "20",
+          "label": "8 PM"
+        },
+        {
+          "value": "21",
+          "label": "9 PM"
+        },
+        {
+          "value": "22",
+          "label": "10 PM"
+        },
+        {
+          "value": "23",
+          "label": "11 PM"
+        }
+      ]
+    },
+    {
+      "key": "nightAfter",
+      "type": "select",
+      "label": "Start when unused for",
+      "default": "300",
+      "options": [
+        {
+          "value": "60",
+          "label": "1 minute"
+        },
+        {
+          "value": "300",
+          "label": "5 minutes"
+        },
+        {
+          "value": "600",
+          "label": "10 minutes"
+        },
+        {
+          "value": "1800",
+          "label": "30 minutes"
+        },
+        {
+          "value": "3600",
+          "label": "1 hour"
+        }
+      ]
     },
     {
       "key": "homeOpensApps",

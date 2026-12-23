@@ -16,7 +16,8 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { alwaysOn: true, idleReturn: '10', nightDim: true, homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
+var prefs = { alwaysOn: true, idleReturn: '10', nightDim: true, dimFrom: '21', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
+  homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
   if (GH) GH.storage.set(key, value, function (err) { if (err) toast("Couldn't save that setting"); });
@@ -230,12 +231,78 @@ function tick() {
   root.style.setProperty('--dy', (Math.floor(k / 5) % 5 - 2) * 3 + 'px');
   drift(); dim();
 }
-// At night, a wallpaper nobody has touched for five minutes fades down. Checked every minute, and
-// lifted by any button or pointer movement.
-var NIGHT = [21, 7], lastTouch = performance.now();
-function dim() {
+
+/* ---------- Night: a wallpaper nobody has touched dims, then goes to sleep ---------- */
+// Checked every minute, and ended by any button or pointer movement.
+var lastTouch = performance.now(), sleeping = false, nightTimer, nightBag = [], nightFlag = null;
+function within(from, to, h) { return from < to ? h >= from && h < to : h >= from && from !== to || h < to && from !== to; }
+function nightStage() {
   var h = new Date().getHours();
-  root.classList.toggle('dim', prefs.nightDim && !panel && (h >= NIGHT[0] || h < NIGHT[1]) && performance.now() - lastTouch >= 300000);
+  if (panel || asleep || performance.now() - lastTouch < +prefs.nightAfter * 1000) return '';
+  if (prefs.nightSleep && within(+prefs.sleepFrom, +prefs.wakeAt, h)) return 'sleep';
+  return prefs.nightDim && within(+prefs.dimFrom, +prefs.wakeAt, h) ? 'dim' : '';
+}
+function dim() {
+  var stage = nightStage(), on = stage === 'sleep';
+  root.style.setProperty('--shade', 1 - prefs.dimTo / 100);
+  root.classList.toggle('dim', stage === 'dim');
+  root.classList.toggle('asleep', on);
+  root.classList.toggle('sleep-info', prefs.sleepInfo);
+  if (on !== sleeping) {
+    sleeping = on;
+    clearTimeout(nightTimer);
+    $('dark').className = '';
+    if (on) nightTimer = setTimeout(nextDark, 8000);        // once the wallpaper has faded away
+    else $('dark').width = $('dark').height = 0;            // gives its memory back
+  }
+  tellHelper(!on ? '' : prefs.sleepShow === 'off' ? 'off' : prefs.sleepBacklight === 'keep' ? '' : 'b' + prefs.sleepBacklight);
+}
+// The Always On helper reads this, and lowers the backlight or switches the screen off.
+function tellHelper(flag) {
+  if (!GH || !loaded || flag === nightFlag) return;
+  nightFlag = flag;
+  GH.storage.set('night', flag, function (err) { if (err) nightFlag = null; });
+}
+// A black version of one photo after another, in random order, each a little off from its usual place,
+// so that nothing (a logo above all) stays on the same pixels.
+function nextDark() {
+  clearTimeout(nightTimer);
+  if (!sleeping || !PHOTOS.length) return;
+  $('dark').className = '';
+  nightTimer = setTimeout(nextDark, Math.max(30, +prefs.sleepEvery) * 1000);
+  if (prefs.sleepShow === 'off') return;
+  if (!nightBag.length) {
+    nightBag = PHOTOS.map(function (p, i) { return i; });
+    for (var i = nightBag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = nightBag[i]; nightBag[i] = nightBag[j]; nightBag[j] = t; }
+  }
+  var im = new Image();
+  im.onload = function () { setTimeout(function () { if (sleeping) drawDark(im); }, 3000); };       // after the last one has gone
+  im.src = 'photos/' + PHOTOS[nightBag.pop()].f;
+}
+function drawDark(im) {
+  var c = $('dark'), g = c.getContext('2d'), k = 1.2;
+  c.width = 1920; c.height = 1080;
+  g.filter = darkLook(im);
+  g.translate(-(k - 1) * 1920 * Math.random(), -(k - 1) * 1080 * Math.random());
+  cover(g, im, 1920 * k, 1080 * k);
+  c.className = 'on';
+}
+// Two thirds of the picture goes fully black and the rest is kept low. A graphic on white is turned
+// into its negative first.
+function darkLook(im) {
+  var c = element('canvas'), g = c.getContext('2d'), lum = [], peak = prefs.sleepLevel / 100;
+  c.width = 96; c.height = 54;
+  try {
+    cover(g, im, 96, 54);
+    var d = g.getImageData(0, 0, 96, 54).data;
+    for (var p = 0; p < d.length; p += 4) lum.push((.2126 * d[p] + .7152 * d[p + 1] + .0722 * d[p + 2]) / 255);
+  } catch (e) { return 'brightness(' + peak / 2 + ')'; }
+  lum.sort(function (a, b) { return a - b; });
+  var at = function (q) { return lum[Math.floor(q * (lum.length - 1))]; }, negative = at(.5) > .88;
+  var black = negative ? 1 - at(.34) : at(.66), white = negative ? 1 - at(.005) : at(.995);
+  black = Math.min(black, .9);
+  var gain = 1 / Math.max(.1, white - black), contrast = 1 + 2 * gain * black;
+  return (negative ? 'grayscale(1) invert(1) ' : '') + 'brightness(' + gain / contrast + ') contrast(' + contrast + ') brightness(' + peak + ')';
 }
 function clockLoop() {
   clearTimeout(clockTimer);
@@ -654,16 +721,36 @@ function markCurrent() {
 var INTERVALS = [['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'], ['300', '5 minutes'], ['900', '15 minutes'],
   ['1800', '30 minutes'], ['3600', '1 hour'], ['14400', '4 hours'], ['28800', '8 hours'], ['43200', '12 hours'], ['86400', '1 day'], ['604800', '1 week']];
 var IDLE = [['5', 'After 5 minutes'], ['10', 'After 10 minutes'], ['20', 'After 20 minutes'], ['30', 'After 30 minutes'], ['60', 'After 1 hour'], ['0', 'Never']];
-var CHOICES = { interval: INTERVALS, idleReturn: IDLE, units: [['auto', 'Automatic'], ['f', 'Fahrenheit'], ['c', 'Celsius']] };
+var HOURS = [];
+for (var hour = 0; hour < 24; hour++) HOURS.push([String(hour), (hour % 12 || 12) + (hour < 12 ? ' AM' : ' PM')]);
+var CHOICES = { interval: INTERVALS, idleReturn: IDLE, dimFrom: HOURS, sleepFrom: HOURS, wakeAt: HOURS, nightAfter: [['60', '1 minute'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
+  dimTo: [['75', '75%'], ['50', '50%'], ['25', '25%'], ['10', '10%']], sleepShow: [['photos', 'Dark Photos'], ['off', 'Screen Off']], sleepLevel: [['45', 'Brighter'], ['28', 'Dark'], ['14', 'Darkest']],
+  sleepEvery: [['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
+  sleepBacklight: [['keep', 'Unchanged'], ['50', '50%'], ['25', '25%'], ['10', '10%'], ['0', 'Lowest']],
+  units: [['auto', 'Automatic'], ['f', 'Fahrenheit'], ['c', 'Celsius']] };
 var FORM = [
   ['Home', [['homeOpensApps', 'Home Button Opens Apps'], ['downOpensInputs', 'Down Button Opens Inputs'],
-    ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'], ['nightDim', 'Dim at Night', dim], ['tv', 'TV Settings', openTvSettings]]],
+    ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'], ['tv', 'TV Settings', openTvSettings]]],
   ['Photos', [['keep', 'Keep This Photo', keepChanged], ['interval', 'Change Photo Every', restart], ['shuffle', 'Shuffle', reorder],
     ['shift', 'Shift to Prevent Burn-In', drift]]],
+  ['Night', [['nightDim', 'Dim at Night', nightChanged], ['dimFrom', 'Dim From'], ['dimTo', 'Dim To'],
+    ['nightSleep', 'Sleep at Night', nightChanged], ['sleepFrom', 'Sleep From'], ['sleepShow', 'While Asleep', drawRows], ['sleepLevel', 'Photo Brightness'],
+    ['sleepEvery', 'Change Photo Every'], ['sleepBacklight', 'Backlight'], ['sleepInfo', 'Show Clock and Weather'],
+    ['wakeAt', 'Wake At'], ['nightAfter', 'Start When Unused For']]],
   ['Clock and Weather', [['saverInfo', 'Show on Screen Saver', applyWidgets], ['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
     ['weather', 'Show Weather', loadWeather], ['city', 'Weather Location', function () { openPlaces('settings'); }], ['units', 'Temperature', drawWeather]]]
 ];
 var rows = [];
+function nightChanged() { dim(); drawRows(); }
+// Rows that do nothing while another setting is off.
+function pointless(key) {
+  if (key === 'interval' || key === 'shuffle') return prefs.keep;
+  if (key === 'idleReturn') return !prefs.alwaysOn;
+  if (key === 'dimFrom' || key === 'dimTo') return !prefs.nightDim;
+  if (key === 'wakeAt' || key === 'nightAfter') return !prefs.nightDim && !prefs.nightSleep;
+  if (key === 'sleepFrom' || key === 'sleepShow') return !prefs.nightSleep;
+  return /^sleep/.test(key) && (!prefs.nightSleep || prefs.sleepShow === 'off');
+}
 function choice(key) {
   for (var i = 0; i < CHOICES[key].length; i++) if (CHOICES[key][i][0] === prefs[key]) return i;
   return key === 'interval' ? 7 : key === 'idleReturn' ? 1 : 0;
@@ -674,8 +761,7 @@ FORM.forEach(function (g) {
     var key = r[0], link = key === 'tv' || key === 'city', b = element('button', 'row'), end = element('div', CHOICES[key] || link ? 'value' : 'switch');
     b.appendChild(element('span', '', r[1])); b.appendChild(end);
     b.draw = function () {
-      if (key === 'interval' || key === 'shuffle') b.classList.toggle('idle', prefs.keep);
-      if (key === 'idleReturn') b.classList.toggle('idle', !prefs.alwaysOn);
+      b.classList.toggle('idle', !!pointless(key));
       if (key === 'tv') return;
       if (key === 'city') { end.textContent = placed() ? PLACE.name : 'Not Set'; return; }
       if (CHOICES[key]) { end.innerHTML = CHOICES[key][choice(key)][1] + ICON.updown; return; }
@@ -933,7 +1019,7 @@ function sleep(on) {
   if (on === asleep) return;
   asleep = on;
   if (on) {
-    [slideTimer, clockTimer, wxTimer, idleTimer].forEach(clearTimeout);
+    [slideTimer, clockTimer, wxTimer, idleTimer].forEach(clearTimeout); dim();
     if (wxRequest) wxRequest.abort();
   } else {
     leaving = false; arrivedAt = Date.now();
@@ -960,7 +1046,8 @@ if (GH) {
   GH.onChanged(loadCatalogue);
   GH.storage.onChange(loadPrefs);
   if (GH.onBeat) GH.onBeat(function (v) {
-    if (noticeWake(v.screenOff) && panel) open('');       // switching on starts on the wallpaper
+    if (!noticeWake(v.screenOff)) return;
+    if (panel) open(''); else touch();                    // switching on starts on the wallpaper, awake
   });
 }
 

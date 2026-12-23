@@ -1,5 +1,5 @@
 #!/bin/sh
-# webosbrew boot hook for the Aerial launcher. It does two things, both set in the launcher's Settings:
+# webosbrew boot hook for the Aerial launcher. It does three things, all set in the launcher's Settings:
 #
 # 1. Always On: the TV's own automatic power-offs and screen saver are switched off while it is on
 #    (the default), and put back on when it is off.
@@ -8,12 +8,16 @@
 #    "Left alone" means no button pressed AND nothing playing: no video or music, and no picture from
 #    an HDMI device. LG's screen saver has no part in it. Whenever the TV's answer isn't clear, or it
 #    has never seen this remote press a button, it leaves the app where it is.
+# 3. Sleep at Night: while the launcher sleeps, the backlight is lowered or the screen switched off.
+#    The backlight's own level is saved first, and put back when the TV wakes, another app opens or
+#    this starts again after a power cut.
 #
-# To uninstall: turn Always On off, wait 15 s, delete this file, restart.
+# To uninstall: turn Always On and Sleep at Night off, wait 15 s, delete this file, restart.
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
 STATE=/var/lib/tvweb/home-launcher/state/own.json
 RUN=/tmp/aerial-always-on
 PIDF=$RUN.pid; PRESSED=$RUN.pressed; LOG=$RUN.log
+SAVED=/var/lib/webosbrew/aerial-always-on.backlight
 EVERY=${EVERY:-15}
 
 [ -f "$PIDF" ] && kill "$(cat "$PIDF")" 2>/dev/null
@@ -71,6 +75,71 @@ find_home() {
   esac
 }
 
+# What the launcher asks for: "off" (the screen), "b10" (backlight at 10) or nothing. Only while it is in front.
+night_flag() { sed -n 's/.*"night" *: *"\([a-z0-9]*\)".*/\1/p' "$STATE" 2>/dev/null | head -1; }
+screen() { ask com.webos.service.tvpower/power/getPowerState '{}' | tr -d ' ' | sed -n 's/.*"state":"\([^"]*\)".*/\1/p'; }
+# The level on screen, and the input and picture mode the TV keeps it for: "67 default filmMaker"
+picture() {
+  ask com.webos.settingsservice/getSystemSettings '{"category":"picture","keys":["backlight","pictureMode"]}' | tr -d ' ' > "$RUN.picture"
+  l="$(sed -n 's/.*"backlight":"*\([0-9][0-9]*\).*/\1/p' "$RUN.picture")"
+  i="$(sed -n 's/.*"dimension":{[^}]*"input":"\([^"]*\)".*/\1/p' "$RUN.picture")"
+  m="$(sed -n 's/.*"dimension":{[^}]*"pictureMode":"\([^"]*\)".*/\1/p' "$RUN.picture")"
+  [ -n "$l" ] && [ -n "$i" ] && [ -n "$m" ] && echo "$l $i $m"
+}
+level_of() { # input, picture mode
+  ask com.webos.settingsservice/getSystemSettings "{\"category\":\"picture\",\"keys\":[\"backlight\"],\"dimension\":{\"input\":\"$1\",\"pictureMode\":\"$2\"}}" |
+    tr -d ' ' | sed -n 's/.*"backlight":"*\([0-9][0-9]*\).*/\1/p'
+}
+set_level() { # level, input, picture mode
+  ask com.webos.settingsservice/setSystemSettings "{\"category\":\"picture\",\"settings\":{\"backlight\":\"$1\"},\"dimension\":{\"input\":\"$2\",\"pictureMode\":\"$3\"}}" >/dev/null
+}
+brighten() {
+  read -r l i m low < "$SAVED" || { rm -f "$SAVED"; return; }
+  c="$(level_of "$i" "$m")"
+  [ -n "$c" ] || return                                  # not answering: tried again next time
+  if [ "$c" = "$low" ]; then
+    set_level "$l" "$i" "$m"
+    [ "$(level_of "$i" "$m")" = "$l" ] || return
+    say "awake: backlight back to $l"
+  fi                                                     # any other level was set by someone: theirs stays
+  rm -f "$SAVED"
+}
+night() {
+  flag="$(night_flag)"
+  if [ -n "$flag" ]; then
+    case "$(ask com.webos.applicationManager/getForegroundAppInfo '{}' | tr -d ' ')" in
+      *"\"appId\":\"$HOME_ID\""*|*'"appId":"com.tvweb.home"'*) ;; *) flag= ;;
+    esac
+  fi
+  case "$flag" in
+    b*) low="${flag#b}"
+      if [ ! -s "$SAVED" ]; then
+        set -- $(picture)
+        if [ $# = 3 ] && [ "$1" -gt "$low" ] && echo "$* $low" > "$SAVED" && [ -s "$SAVED" ]; then
+          sync; set_level "$low" "$2" "$3"; say "asleep: backlight from $1 to $low"
+        fi
+      fi ;;
+    *) [ -f "$SAVED" ] && brighten ;;
+  esac
+  if [ "$flag" = off ]; then
+    if [ -z "$dark" ] && [ "$(screen)" = Active ]; then
+      ask com.webos.service.tvpower/power/turnOffScreen '{"standbyMode":"active"}' >/dev/null; dark=1; say 'asleep: screen off'
+    fi
+  elif [ -n "$dark" ]; then
+    [ "$(screen)" = ScreenOff ] && ask com.webos.service.tvpower/power/turnOnScreen '{"standbyMode":"active"}' >/dev/null
+    dark=; say 'awake: screen on'
+  fi
+}
+# Between rounds. While the launcher sleeps it looks every second, so that waking is quick.
+rest() {
+  n=0
+  while [ $n -lt "$EVERY" ]; do
+    if [ -z "$flag" ]; then sleep "$EVERY" & wait $!; return; fi
+    sleep 1 & wait $!; n=$((n + 1))
+    [ "$(night_flag)" = "$flag" ] || return
+  done
+}
+
 always_on() {
   want=off
   grep -q '"alwaysOn" *: *false' "$STATE" 2>/dev/null && want=on
@@ -107,13 +176,14 @@ idle_return() {
 
 (
   trap 'kill $listeners 2>/dev/null; exit 0' TERM
-  last=; was=; clicks=; since="$(now)"; HOME_ID=
+  last=; was=; clicks=; flag=; dark=; since="$(now)"; HOME_ID=
   find_home; say "started, launcher is $HOME_ID"
   while true; do
     always_on
     watch_inputs
     idle_return
-    sleep "$EVERY" & wait $!
+    night
+    rest
   done
 ) >/dev/null 2>&1 &
 echo $! > "$PIDF"

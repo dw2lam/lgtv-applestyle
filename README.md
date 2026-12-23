@@ -24,7 +24,8 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 - **Always On.** When nobody is using the TV it shows the wallpaper. LG's screen saver and automatic power‑off stay off.
 - **Back to the wallpaper by itself.** An app or empty input left alone for 10 minutes gives way to the wallpaper. Anything still playing is left alone.
 - **Readable on any photo.** Text turns dark by itself where a photo is bright.
-- **Dims at night** (9 PM to 7 AM, after 5 minutes without a button press), keeps one photo or changes it every 10 seconds to 1 week, and shifts the picture to prevent burn‑in.
+- **Sleeps in stages at night.** It dims from 9 PM. From midnight to 9 AM it shows black versions of your photos that keep changing, with no clock or weather and the backlight turned down, or switches the screen off. Every part is adjustable (see [Night](#night)).
+- **Your photos, your pace.** Keep one photo or change it every 10 seconds to 1 week, and shift the picture to prevent burn‑in.
 - **Light.** Plain HTML, CSS and JavaScript with no build step, and never more than two full‑size photos in memory.
 
 **The setup kit**
@@ -146,6 +147,28 @@ You can change what Home and Down do in Settings, the gear button beside the inp
 
 ---
 
+## Night
+
+A wallpaper nobody has touched for 5 minutes goes through two stages. Any button brings it straight back, and
+apps, films and HDMI inputs are never dimmed. Change any of it in the launcher's Settings, under **Night**, or on
+the Glasshouse dashboard.
+
+| Setting | At first | What it does |
+|---|---|---|
+| Dim at Night, Dim From, Dim To | On, 9 PM, 25% | Darkens the wallpaper |
+| Sleep at Night, Sleep From | On, 12 AM | The darker second stage |
+| While Asleep | Dark Photos | Black versions of your photos, or **Screen Off** |
+| Photo Brightness | Dark | How bright the brightest parts may be |
+| Change Photo Every | 5 minutes | Each photo also lands in a slightly different place |
+| Backlight | 10% | The level while asleep. Yours comes back on waking |
+| Show Clock and Weather | Off | Shows them dimly |
+| Wake At | 9 AM | Ends both stages |
+| Start When Unused For | 5 minutes | How long without a button press |
+
+If you don't want the TV lit all night, choose **Screen Off**. It is also the kindest to the panel.
+
+---
+
 ## Always On and OLED TVs
 
 Always On is on by default, so **the TV won't switch itself off**. Use the remote's power button, or turn
@@ -175,7 +198,7 @@ remote button inside YouTube for its ad‑block / SponsorBlock settings.
 ## Undo
 
 - **LG's screen saver and automatic power‑off:** turn off Always On in the launcher's Settings. They come back within 15 seconds.
-- **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; turn Always On off first, then delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart.
+- **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; turn Always On and Sleep at Night off first, then delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart.
 - **Removed apps:** reinstall them from LG's Content Store. Hidden ones can be shown again on the dashboard.
 - **YouTube AdFree → stock:** `dev/remove` `youtube.leanback.v4`, then reinstall from the Content Store.
 - **Glasshouse / root:** uninstall Glasshouse via the Homebrew Channel; rooting is left in place.
