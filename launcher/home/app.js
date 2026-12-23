@@ -16,7 +16,7 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { alwaysOn: true, nightDim: true, homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
+var prefs = { alwaysOn: true, idleReturn: '10', nightDim: true, homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
   if (GH) GH.storage.set(key, value, function (err) { if (err) toast("Couldn't save that setting"); });
@@ -653,10 +653,11 @@ function markCurrent() {
 /* ---------- Settings ---------- */
 var INTERVALS = [['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'], ['300', '5 minutes'], ['900', '15 minutes'],
   ['1800', '30 minutes'], ['3600', '1 hour'], ['14400', '4 hours'], ['28800', '8 hours'], ['43200', '12 hours'], ['86400', '1 day'], ['604800', '1 week']];
-var CHOICES = { interval: INTERVALS, units: [['auto', 'Automatic'], ['f', 'Fahrenheit'], ['c', 'Celsius']] };
+var IDLE = [['5', 'After 5 minutes'], ['10', 'After 10 minutes'], ['20', 'After 20 minutes'], ['30', 'After 30 minutes'], ['60', 'After 1 hour'], ['0', 'Never']];
+var CHOICES = { interval: INTERVALS, idleReturn: IDLE, units: [['auto', 'Automatic'], ['f', 'Fahrenheit'], ['c', 'Celsius']] };
 var FORM = [
   ['Home', [['homeOpensApps', 'Home Button Opens Apps'], ['downOpensInputs', 'Down Button Opens Inputs'],
-    ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On'], ['nightDim', 'Dim at Night', dim], ['tv', 'TV Settings', openTvSettings]]],
+    ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'], ['nightDim', 'Dim at Night', dim], ['tv', 'TV Settings', openTvSettings]]],
   ['Photos', [['keep', 'Keep This Photo', keepChanged], ['interval', 'Change Photo Every', restart], ['shuffle', 'Shuffle', reorder],
     ['shift', 'Shift to Prevent Burn-In', drift]]],
   ['Clock and Weather', [['saverInfo', 'Show on Screen Saver', applyWidgets], ['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
@@ -665,7 +666,7 @@ var FORM = [
 var rows = [];
 function choice(key) {
   for (var i = 0; i < CHOICES[key].length; i++) if (CHOICES[key][i][0] === prefs[key]) return i;
-  return key === 'interval' ? 7 : 0;
+  return key === 'interval' ? 7 : key === 'idleReturn' ? 1 : 0;
 }
 FORM.forEach(function (g) {
   var group = element('div', 'group');
@@ -674,6 +675,7 @@ FORM.forEach(function (g) {
     b.appendChild(element('span', '', r[1])); b.appendChild(end);
     b.draw = function () {
       if (key === 'interval' || key === 'shuffle') b.classList.toggle('idle', prefs.keep);
+      if (key === 'idleReturn') b.classList.toggle('idle', !prefs.alwaysOn);
       if (key === 'tv') return;
       if (key === 'city') { end.textContent = placed() ? PLACE.name : 'Not Set'; return; }
       if (CHOICES[key]) { end.innerHTML = CHOICES[key][choice(key)][1] + ICON.updown; return; }
@@ -947,7 +949,7 @@ document.addEventListener('webOSRelaunch', function (e) {
   if (e.detail && e.detail.preload) return;               // loaded ahead of time, not opened
   var now = Date.now(), again = now - lastHome < 400, justWoke = noticeWake(false);
   sleep(false); leaving = false;
-  if (e.detail && e.detail.standby) return open('');
+  if (e.detail && e.detail.standby) return open('');        // sent by the Always On helper when an app was left idle
   lastHome = now;
   if (justWoke || !prefs.homeOpensApps) open('');
   else if (panel !== 'launcher') { if (!again) open('launcher'); }
@@ -962,36 +964,7 @@ if (GH) {
   });
 }
 
-/* ---------- Always On: this wallpaper in place of LG's screen saver ---------- */
-// LG asks before its screen saver starts, which it only does when nothing is playing. Always On says
-// no, and brings the wallpaper to the front if an app or input was left idle over it.
-var CLIENT = 'com.aerial.home', saver = null, standbys = 0;
-function watchScreenSaver() {
-  if (!window.PalmServiceBridge) return;
-  saver = new PalmServiceBridge();
-  saver.onservicecallback = function (msg) {
-    var m; try { m = JSON.parse(msg); } catch (e) { return; }
-    if (m.returnValue === false) return void setTimeout(watchScreenSaver, 30000);
-    if (m.subscribed || (m.timestamp === undefined && !m.state) || !prefs.alwaysOn) return;
-    var reply = new PalmServiceBridge();
-    reply.onservicecallback = function () { reply = null; };
-    reply.call('luna://com.webos.service.tvpower/power/responseScreenSaverRequest',
-      JSON.stringify({ clientName: CLIENT, ack: false, timestamp: m.timestamp }));
-    standby();
-  };
-  saver.call('luna://com.webos.service.tvpower/power/registerScreenSaverRequest', JSON.stringify({ subscribe: true, clientName: CLIENT }));
-}
-var raise;            // kept, or its reply is lost
-function standby() {
-  standbys++;
-  open('');
-  if (!covered()) return;
-  raise = new PalmServiceBridge();
-  raise.onservicecallback = function () {};
-  raise.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'com.tvweb.home', params: { standby: true } }));
-}
-
 /* ---------- Start ---------- */
 reorder(); drawKeep(); applyWidgets();
 setTimeout(begin, 2500);          // if the saved settings are slow to arrive
-clockLoop(); loadWeather(); loadPrefs(); loadCatalogue(); watchPlugs(); watchScreenSaver();
+clockLoop(); loadWeather(); loadPrefs(); loadCatalogue(); watchPlugs();

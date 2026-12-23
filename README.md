@@ -21,7 +21,8 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 - **Apps on demand.** Press **Home** or **Up** for your apps and inputs. The wallpaper slides up and melts into a blur behind them.
 - **Inputs named after what's plugged in.** A console or computer shows up as "PlayStation 5" or "MacBook Pro" when it tells the TV its name (see [Inputs](#inputs)).
 - **Weather for your city.** Search for it on the TV. The Weather page has a moving sky, the next hours and an 8‑day forecast.
-- **Always On.** When nobody is using the TV it shows the wallpaper, in place of LG's screen saver and automatic power‑off.
+- **Always On.** When nobody is using the TV it shows the wallpaper. LG's screen saver and automatic power‑off stay off.
+- **Back to the wallpaper by itself.** An app or empty input left alone for 10 minutes gives way to the wallpaper. Anything still playing is left alone.
 - **Readable on any photo.** Text turns dark by itself where a photo is bright.
 - **Dims at night** (9 PM to 7 AM, after 5 minutes without a button press), keeps one photo or changes it every 10 seconds to 1 week, and shifts the picture to prevent burn‑in.
 - **Light.** Plain HTML, CSS and JavaScript with no build step, and never more than two full‑size photos in memory.
@@ -149,6 +150,12 @@ You can change what Home and Down do in Settings, the gear button beside the inp
 
 Always On is on by default, so **the TV won't switch itself off**. Use the remote's power button, or turn
 Always On off in Settings to bring back LG's screen saver and automatic power‑off.
+
+While Always On is on, an app nobody has touched for 10 minutes gives way to the wallpaper. Change the time, or choose
+Never, under **Return to Wallpaper** in Settings. It stays out of the way while video or music is playing, or while an HDMI
+device is sending a picture; a paused video counts as left alone. If the TV can't tell, the app stays, so an app
+that never reports its state may not give way. Live TV always stays. It needs to have seen the remote used since the TV was
+last switched on at the wall or restarted. What it did is logged on the TV in `/tmp/aerial-always-on.log`.
 
 On an OLED TV, leave **Shift to Prevent Burn‑In** on (the default) and let the photos change. For less risk,
 also turn off **Show on Screen Saver** so that the clock and weather only appear with the apps, or turn Always On off.

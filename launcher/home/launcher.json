@@ -8,6 +8,39 @@
       "default": true
     },
     {
+      "key": "idleReturn",
+      "type": "select",
+      "label": "Return to wallpaper",
+      "help": "With Always On, an app or empty input nobody has touched for this long gives way to the wallpaper. Anything still playing is left alone.",
+      "default": "10",
+      "options": [
+        {
+          "value": "5",
+          "label": "After 5 minutes"
+        },
+        {
+          "value": "10",
+          "label": "After 10 minutes"
+        },
+        {
+          "value": "20",
+          "label": "After 20 minutes"
+        },
+        {
+          "value": "30",
+          "label": "After 30 minutes"
+        },
+        {
+          "value": "60",
+          "label": "After 1 hour"
+        },
+        {
+          "value": "0",
+          "label": "Never"
+        }
+      ]
+    },
+    {
       "key": "nightDim",
       "type": "toggle",
       "label": "Dim at night",

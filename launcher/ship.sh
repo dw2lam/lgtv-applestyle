@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; export TV_HOST="${TV_HOST:?set TV_HOST to the IP address of the TV, e.g. TV_HOST=192.168.1.50 ./ship.sh}"
 fail() { echo "$1" >&2; exit 1; }
-ZIP=push/aerial-home.zip; ON_TV=/tmp/aerial-home.zip; PORT=8766
+ZIP=push/aerial-home.zip; ON_TV=/tmp/aerial-home.zip; PORT="${PORT:-8766}"
 mkdir -p push; rm -f "$ZIP"; (cd home && zip -qr "../$ZIP" . -x '.*' '*/.*')
 size=$(($(wc -c < "$ZIP")))
 [ "$size" -le 52428800 ] || fail "The launcher is $((size / 1048576)) MB and Glasshouse takes at most 50 MB. Use fewer photos."

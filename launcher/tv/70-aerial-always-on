@@ -1,26 +1,119 @@
 #!/bin/sh
-# webosbrew boot hook for the Aerial launcher's "Always On" setting.
-# On (the default): the TV's own automatic power-offs and screen saver are switched off, and the
-# launcher's wallpaper takes their place. Off: they are put back on.
-# Follows the setting within 15 s. To uninstall: turn Always On off, wait, delete this file, restart.
+# webosbrew boot hook for the Aerial launcher. It does two things, both set in the launcher's Settings:
+#
+# 1. Always On: the TV's own automatic power-offs and screen saver are switched off while it is on
+#    (the default), and put back on when it is off.
+# 2. Return to Wallpaper: with Always On, an app left alone for 10 minutes (the default) gives way to
+#    the wallpaper.
+#    "Left alone" means no button pressed AND nothing playing: no video or music, and no picture from
+#    an HDMI device. LG's screen saver has no part in it. Whenever the TV's answer isn't clear, or it
+#    has never seen this remote press a button, it leaves the app where it is.
+#
+# To uninstall: turn Always On off, wait 15 s, delete this file, restart.
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
 STATE=/var/lib/tvweb/home-launcher/state/own.json
-PIDF=/tmp/aerial-always-on.pid
+RUN=/tmp/aerial-always-on
+PIDF=$RUN.pid; PRESSED=$RUN.pressed; LOG=$RUN.log
+EVERY=${EVERY:-15}
+
 [ -f "$PIDF" ] && kill "$(cat "$PIDF")" 2>/dev/null
-(
-  last=
+
+ask() { luna-send -n 1 "luna://$1" "$2" 2>/dev/null | tr -d '\n'; }
+now() { cut -d. -f1 /proc/uptime; }
+say() { [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 50000 ] && : > "$LOG"; echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+# Waits on one remote, keyboard or pointer and notes when it was last used. Never takes its events away.
+listen() {
+  reader=; trap 'kill $reader 2>/dev/null; exit 0' TERM
   while true; do
-    want=off
-    grep -q '"alwaysOn" *: *false' "$STATE" 2>/dev/null && want=on
-    if [ "$want" != "$last" ]; then
-      luna-send -n 1 luna://com.webos.settingsservice/setSystemSettings \
-        "{\"category\":\"time\",\"settings\":{\"noSignalAutoOff\":\"$want\",\"autoOff15Min\":\"$want\",\"autoOff2HourOnTimer\":\"$want\"}}" 2>/dev/null |
-        grep -q '"returnValue": *true' && last=$want
-      # Not every model has this one, so its answer doesn't matter.
-      luna-send -n 1 luna://com.webos.settingsservice/setSystemSettings \
-        "{\"category\":\"general\",\"settings\":{\"screenSaverEnabled\":\"$want\"}}"
-    fi
-    sleep 15
+    dd if="$1" of=/dev/null bs=4096 count=1 2>/dev/null & reader=$!
+    wait $reader || return
+    now > "$PRESSED"; sleep 3
+  done
+}
+listeners=; heard=
+watch_inputs() {
+  for d in /sys/class/input/event*; do
+    n=${d##*/}
+    case " $heard " in *" $n "*) continue ;; esac
+    [ -e "/dev/input/$n" ] || continue
+    listen "/dev/input/$n" & listeners="$listeners $!"; heard="$heard $n"
+  done
+  # Newer Magic Remotes don't appear there. The TV logs their presses instead.
+  c="$(tail -c 40000 /var/log/messages 2>/dev/null | grep -a NL_BUTTON_CLICK | tail -1)$(ask com.webos.service.mrcu/getButtonHistory '{}')"
+  [ -n "$clicks" ] && [ "$c" != "$clicks" ] && now > "$PRESSED"
+  clicks=$c
+}
+
+# 0 (yes) unless the TV clearly says that nothing is showing or sounding.
+playing() {
+  media="$(ask com.webos.media/getForegroundAppInfo '{}' | tr -d ' ')"
+  case "$media" in *'"returnValue":true'*) ;; *) return 0 ;; esac
+  case "$media" in *'"playState":"playing"'*) return 0 ;; esac
+  video="$(ask com.webos.service.videooutput/getStatus '{}' | tr -d ' ')"
+  case "$video" in *'"video":['*'"returnValue":true'*) ;; *) return 0 ;; esac
+  case "$video" in *'"connected":true'*) ;; *) return 1 ;; esac
+  case "$media" in *'"playState":"paused"'*) return 1 ;; esac
+  # An HDMI input counts as connected even with nothing on it. It is empty only if every sign agrees.
+  case "$1" in *hdmi*) ;; *) return 0 ;; esac
+  ports="$(ask com.webos.service.eim/getAllInputStatus '{}' | tr -d ' ')"
+  case "$ports$video" in *'"hdmiSignalExist":true'*|*'"frameRate":'[1-9]*|*'"sourceInput":{"width":'[1-9]*) return 0 ;; esac
+  case "$ports" in *'"hdmiSignalExist":false'*) ;; *) return 0 ;; esac
+  case "$video" in *'"frameRate":0'*) return 1 ;; esac
+  return 0
+}
+
+# The launcher's id: its own on most TVs, LG's Home's where it takes that one's place (webOS 11).
+find_home() {
+  case "$(ask com.webos.applicationManager/getAppInfo '{"id":"com.tvweb.home"}')" in
+    *'"returnValue":true'*) HOME_ID=com.tvweb.home ;;
+    *) HOME_ID=com.webos.app.home ;;
+  esac
+}
+
+always_on() {
+  want=off
+  grep -q '"alwaysOn" *: *false' "$STATE" 2>/dev/null && want=on
+  [ "$want" = "$last" ] && return
+  ask com.webos.settingsservice/setSystemSettings "{\"category\":\"time\",\"settings\":{\"noSignalAutoOff\":\"$want\",\"autoOff15Min\":\"$want\",\"autoOff2HourOnTimer\":\"$want\"}}" |
+    grep -q '"returnValue": *true' && last=$want
+  # Not every model has this one, so its answer doesn't matter.
+  ask com.webos.settingsservice/setSystemSettings "{\"category\":\"general\",\"settings\":{\"screenSaverEnabled\":\"$want\"}}" >/dev/null
+}
+
+# Resets the count (since) whenever the TV is in use, and brings the launcher forward once it runs out.
+idle_return() {
+  limit="${IDLE:-}"
+  if [ -z "$limit" ]; then
+    m="$(sed -n 's/.*"idleReturn" *: *"\([0-9]*\)".*/\1/p' "$STATE" 2>/dev/null | head -1)"
+    limit=$((${m:-10} * 60))
+  fi
+  t="$(now)"
+  [ "$limit" -gt 0 ] && [ "$want" = off ] || { since=$t; return; }
+  app="$(ask com.webos.applicationManager/getForegroundAppInfo '{}' | sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p')"
+  if [ -z "$app" ] || [ "$app" != "$was" ]; then was=$app; since=$t; return; fi
+  if [ "$app" = "$HOME_ID" ] || [ "$app" = com.tvweb.home ]; then since=$t; return; fi
+  p="$(cat "$PRESSED" 2>/dev/null)"
+  [ -n "$p" ] || return
+  [ "$p" -gt "$since" ] && since=$p
+  if playing "$app"; then since=$t; return; fi
+  [ $((t - since)) -ge "$limit" ] || return
+  case "$(ask com.webos.service.tvpower/power/getPowerState '{}' | tr -d ' ')" in *'"state":"Active"'*) ;; *) since=$t; return ;; esac
+  find_home
+  say "$app left alone for $((t - since)) s: back to the wallpaper ($HOME_ID)"
+  ask com.webos.applicationManager/launch "{\"id\":\"$HOME_ID\",\"params\":{\"standby\":true}}" >/dev/null
+  since=$t
+}
+
+(
+  trap 'kill $listeners 2>/dev/null; exit 0' TERM
+  last=; was=; clicks=; since="$(now)"; HOME_ID=
+  find_home; say "started, launcher is $HOME_ID"
+  while true; do
+    always_on
+    watch_inputs
+    idle_return
+    sleep "$EVERY" & wait $!
   done
 ) >/dev/null 2>&1 &
 echo $! > "$PIDF"
