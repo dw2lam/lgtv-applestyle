@@ -1,0 +1,791 @@
+'use strict';
+// Aerial: a photo wallpaper with the TV's apps and inputs one press away.
+// Runs as Glasshouse's custom launcher (window.Glasshouse); in a plain browser it shows an empty shelf.
+var PLACE = { name: 'San Francisco', lat: 37.77493, lon: -122.41942 };
+// Already part of this launcher, so not worth a tile.
+var SKIP = ['com.aerial.home', 'com.gathin.tvhome', 'com.tvweb.home', 'com.webos.app.home',
+  'com.webos.app.notificationcenter', 'com.webos.app.voice'];
+// Streaming first; everything else follows in the order set on Glasshouse's dashboard.
+var FIRST = ['netflix', 'youtube.leanback.v4', 'com.disney.disneyplus-prod', 'amazon', 'com.wbd.stream', 'hulu',
+  'com.peacock.tv', 'com.apple.appletv', 'youtube.leanback.ytv.v1'];
+// Tiles ahead of the streaming apps' tail: AirPlay, then this launcher's own weather.
+var AIRPLAY = 'airplay', WEATHER = { id: 'weather', title: 'Weather' };
+
+var GH = window.Glasshouse;
+var $ = function (id) { return document.getElementById(id); };
+var root = document.documentElement;
+
+/* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
+var prefs = { alwaysOn: true, nightDim: true, homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: false, saverInfo: true, clock: true, h24: false, weather: true, celsius: false };
+function setPref(key, value) {
+  prefs[key] = value;
+  if (GH) GH.storage.set(key, value, function (err) { if (err) toast("Couldn't save that setting"); });
+}
+var loaded = false;
+function loadPrefs() {
+  if (!GH) return begin();
+  GH.storage.all(function (err, all) {
+    if (err) return void setTimeout(loadPrefs, 3000);      // Glasshouse may still be starting
+    var before = prefs.shuffle;
+    Object.keys(prefs).forEach(function (k) { if (typeof all[k] === typeof prefs[k]) prefs[k] = all[k]; });
+    if (prefs.shuffle !== before) reorder();
+    if (!loaded) { loaded = true; begin(all.shown); }
+    remember(); drawKeep(); drift(); applyWidgets(); schedule(); tick(); loadWeather();
+    rows.forEach(function (r) { r.draw(); });
+  });
+}
+
+/* ---------- Icons ---------- */
+function svg(body) { return '<svg viewBox="0 0 32 32" fill="currentColor">' + body + '</svg>'; }
+var teeth = [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) {
+  return '<rect x="13.4" y="1.5" width="5.2" height="7" rx="1.8" transform="rotate(' + a + ' 16 16)"/>';
+}).join('');
+var ICON = {
+  photos: svg('<path fill-rule="evenodd" d="M6 5h20a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zm.500 18.500h19L19 14l-5 6-3-3zM10 9.500a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z"/>'),
+  screen: svg('<path fill-rule="evenodd" d="M5 6h22a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zm.500 3.500v11h21v-11z"/><rect x="10" y="25.500" width="12" height="2.500" rx="1.200"/>'),
+  hdmi: svg('<path d="M4 9h24a2 2 0 0 1 2 2v6.500a2 2 0 0 1-.7 1.500l-4.600 4a2 2 0 0 1-1.300.5H8.600a2 2 0 0 1-1.300-.5l-4.600-4a2 2 0 0 1-.7-1.500V11a2 2 0 0 1 2-2zm4.500 4.500v3h15v-3z" fill-rule="evenodd"/>'),
+  pin: svg('<path d="M11 3h10a1.500 1.500 0 0 1 0 3h-.800l.800 8 4 4.300a1.600 1.600 0 0 1-1.200 2.700h-6.300v8a1.500 1.500 0 0 1-3 0v-8H8.200A1.600 1.600 0 0 1 7 18.300L11 14l.800-8H11a1.500 1.500 0 0 1 0-3z"/>'),
+  gear: svg(teeth + '<path fill-rule="evenodd" d="M16 5.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm0 6.300a4.200 4.200 0 1 1 0 8.400 4.200 4.200 0 0 1 0-8.400z"/>'),
+  updown: '<svg viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l6-6 6 6M3 18l6 6 6-6"/></svg>'
+};
+var CLOUD = '<path d="M9.500 24a6 6 0 0 1-.6-12 8 8 0 0 1 15.200 1.600A5.300 5.300 0 0 1 23.500 24z"/>';
+var HIGH = '<g transform="translate(0 -5)">' + CLOUD + '</g>';
+var RAYS = [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) {
+  return '<rect x="14.800" y="1.500" width="2.400" height="5" rx="1.200" transform="rotate(' + a + ' 16 16)"/>';
+}).join('');
+function drops(color) {
+  return '<g stroke="' + color + '" stroke-width="2.200" stroke-linecap="round"><path d="M11 22.500l-1.500 4M17 22.500l-1.500 4M23 22.500l-1.500 4"/></g>';
+}
+var SKY = {
+  sun: svg('<g fill="#ffcc00"><circle cx="16" cy="16" r="6.600"/>' + RAYS + '</g>'),
+  moon: svg('<path d="M27 19.500A12 12 0 0 1 12.500 5a12 12 0 1 0 14.500 14.500z"/>'),
+  partsun: svg('<circle cx="22" cy="10" r="6" fill="#ffcc00"/>' + CLOUD),
+  partmoon: svg('<path opacity=".7" d="M29 12a7 7 0 0 1-8-8 7 7 0 1 0 8 8z"/>' + CLOUD),
+  cloud: svg(CLOUD),
+  fog: svg(HIGH + '<rect x="6" y="22" width="20" height="2.200" rx="1.100"/><rect x="9" y="26.500" width="14" height="2.200" rx="1.100"/>'),
+  rain: svg(HIGH + drops('#64b5ff')),
+  snow: svg(HIGH + '<g fill="#a8dcff"><circle cx="10" cy="24" r="1.700"/><circle cx="16" cy="27" r="1.700"/><circle cx="22" cy="24" r="1.700"/></g>'),
+  storm: svg(HIGH + '<path fill="#ffcc00" d="M17.500 17.500l-5.500 7h3.500l-1.500 5.500 6-7.500h-3.500z"/>')
+};
+
+/* ---------- Wallpaper ---------- */
+var layers = document.querySelectorAll('.photo');
+var front = 0, current = -1, shownAt = 0, order = [], slideTimer, token = 0, settleTimer, dropTimer;
+function reorder() {
+  order = PHOTOS.map(function (_, i) { return i; });
+  if (!prefs.shuffle) return;
+  for (var i = order.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = order[i];
+    order[i] = order[j]; order[j] = t;
+  }
+}
+// Never more than two photos in memory: the one on screen and the one fading in over it.
+function show(i, failures, since) {
+  var mine = ++token, next = layers[1 - front], old = layers[front], img = next.firstChild;
+  clearTimeout(settleTimer); clearTimeout(dropTimer);
+  current = i; shownAt = since || Date.now();
+  markCurrent(); schedule(); remember();
+  next.className = 'photo';
+  next.style.zIndex = 1; old.style.zIndex = 0;
+  next.shows = i;
+  img.onload = function () {
+    if (mine !== token) return;
+    next.className = 'photo ready';           // all but invisible, so it is decoded before the fade
+    settleTimer = setTimeout(function () {
+      next.className = 'photo on';
+      front = 1 - front;
+      root.classList.toggle('bright-l', !!PHOTOS[i].l);
+      root.classList.toggle('bright-r', !!PHOTOS[i].r);
+      dropTimer = setTimeout(function () { old.className = 'photo'; old.firstChild.removeAttribute('src'); }, 1300);
+    }, 250);
+  };
+  img.onerror = function () {
+    failures = (failures || 0) + 1;
+    if (mine === token && failures < PHOTOS.length) show(neighbour(1), failures);
+  };
+  paintVeil(next, i);
+  img.src = 'photos/' + PHOTOS[i].f;
+}
+// The blur under the apps: a small copy of the photo, mirrored past its lower edge, blurred and
+// darkened once. Blurring the live picture instead is far too slow for this TV.
+function paintVeil(layer, i) {
+  var im = new Image();
+  im.onload = function () {
+    if (layer.shows !== i) return;
+    var W = 480, H = 330, pad = 24;                     // a quarter of the lifted wallpaper's 1920 x 1320
+    var a = element('canvas'), b = element('canvas');
+    a.width = b.width = W + pad * 2; a.height = b.height = H + pad * 2;
+    var g = a.getContext('2d');
+    g.drawImage(im, 0, 0, W + pad * 2, 270 + pad);
+    g.save(); g.translate(0, (270 + pad) * 2); g.scale(1, -1); g.drawImage(im, 0, 0, W + pad * 2, 270 + pad); g.restore();
+    var f = b.getContext('2d');
+    f.filter = 'blur(11px)';
+    f.drawImage(a, 0, 0);
+    copy(layer.querySelector('.skirt'), 270, 60, false);
+    copy(layer.querySelector('.veil'), 175, 155, true);
+    function copy(c, top, height, fade) {
+      c.width = W; c.height = height;
+      var x = c.getContext('2d'), dark = x.createLinearGradient(0, 0, 0, height);
+      x.drawImage(b, pad, pad + top, W, height, 0, 0, W, height);
+      dark.addColorStop(0, 'rgba(12,12,16,' + (fade ? .2 : .5) + ')'); dark.addColorStop(.6, 'rgba(12,12,16,.56)'); dark.addColorStop(1, 'rgba(12,12,16,.7)');
+      x.fillStyle = dark; x.fillRect(0, 0, W, height);
+      if (!fade) return;
+      var m = x.createLinearGradient(0, 0, 0, height);
+      [[0, 0], [.12, .08], [.25, .32], [.38, .66], [.5, .88], [.62, 1]].forEach(function (p) { m.addColorStop(p[0], 'rgba(0,0,0,' + p[1] + ')'); });
+      x.globalCompositeOperation = 'destination-in';
+      x.fillStyle = m; x.fillRect(0, 0, W, height);
+    }
+  };
+  im.src = 'thumbs/' + PHOTOS[i].f;
+}
+function neighbour(d) { return order[(order.indexOf(current) + d + order.length) % order.length]; }
+function step(d) { show(neighbour(d)); }
+// Counted from when the photo went up, so opening an app or restarting the TV doesn't start a long wait again.
+function due() {
+  var every = Math.max(5, +prefs.interval || 14400) * 1000;
+  return Math.min(every, shownAt + every - Date.now());
+}
+function schedule() {
+  clearTimeout(slideTimer);
+  if (!prefs.keep && !asleep && current >= 0) slideTimer = setTimeout(function () { step(1); }, Math.max(3000, due()));
+}
+function restart() { shownAt = Date.now(); schedule(); remember(); }
+// Which photo is up and since when, kept across restarts. Not worth a write to the TV's flash on quick slideshows.
+var rememberTimer;
+function remember() {
+  clearTimeout(rememberTimer);
+  if (GH && loaded && (prefs.keep || +prefs.interval >= 900)) rememberTimer = setTimeout(function () {
+    GH.storage.set('shown', { photo: PHOTOS[current].f, at: shownAt });
+  }, 1000);
+}
+// The first photo: the one that was up before, unless its time has passed.
+var begun = false;
+function begin(last) {
+  var i = -1;
+  if (last) PHOTOS.forEach(function (p, n) { if (p.f === last.photo) i = n; });
+  if (begun && !(prefs.keep && i >= 0 && i !== current)) return;
+  begun = true;
+  if (i < 0) return show(order[0]);
+  current = i; shownAt = +last.at || Date.now();
+  if (!prefs.keep && due() <= 0) step(1);
+  else show(i, 0, shownAt);
+}
+function setKeep(on) {
+  if (on !== prefs.keep) setPref('keep', on);
+  keepChanged();
+  toast(on ? 'This photo will stay up' : 'Photos will change again');
+}
+function keepChanged() { drawKeep(); drawRows(); restart(); }
+function drawKeep() {
+  $('keep').classList.toggle('on', prefs.keep);
+  $('keep').setAttribute('aria-pressed', prefs.keep);
+}
+// Against burn-in: every two minutes the whole photo glides a little way along a slow loop. It is
+// enlarged just enough that its edges never show.
+function drift() {
+  var k = Math.floor(Date.now() / 120000) * .7;
+  $('drift').style.transform = prefs.shift ? 'translate(' + Math.round(Math.sin(k) * 30) + 'px,' + Math.round(Math.cos(k * 1.3) * 16) + 'px) scale(1.04)' : '';
+}
+
+/* ---------- Clock ---------- */
+var clockTimer;
+function tick() {
+  var now = new Date(), h = now.getHours(), m = ('0' + now.getMinutes()).slice(-2);
+  $('time').textContent = (prefs.h24 ? ('0' + h).slice(-2) : (h % 12 || 12)) + ':' + m;
+  $('date').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  // Drift a few pixels so nothing sits on the same pixels all day.
+  var k = Math.floor(now.getTime() / 300000);
+  root.style.setProperty('--dx', (k % 5 - 2) * 3 + 'px');
+  root.style.setProperty('--dy', (Math.floor(k / 5) % 5 - 2) * 3 + 'px');
+  drift(); dim();
+}
+// At night, a wallpaper nobody has touched for five minutes fades down. Checked every minute, and
+// lifted by any button or pointer movement.
+var NIGHT = [21, 7], lastTouch = performance.now();
+function dim() {
+  var h = new Date().getHours();
+  root.classList.toggle('dim', prefs.nightDim && !panel && (h >= NIGHT[0] || h < NIGHT[1]) && performance.now() - lastTouch >= 300000);
+}
+function clockLoop() {
+  clearTimeout(clockTimer);
+  tick();
+  if (!asleep) clockTimer = setTimeout(clockLoop, 60000 - Date.now() % 60000 + 20);
+}
+function applyWidgets() {
+  root.classList.toggle('bare', !prefs.saverInfo);
+  $('clock').hidden = document.querySelector('.scrim.left').hidden = !prefs.clock;
+  drawWeather();
+}
+
+/* ---------- Weather (Open-Meteo, no key) ---------- */
+var WORDS = {
+  0: 'Clear', 1: 'Mostly Clear', 2: 'Partly Cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog',
+  51: 'Light Drizzle', 53: 'Drizzle', 55: 'Heavy Drizzle', 56: 'Freezing Drizzle', 57: 'Freezing Drizzle',
+  61: 'Light Rain', 63: 'Rain', 65: 'Heavy Rain', 66: 'Freezing Rain', 67: 'Freezing Rain',
+  71: 'Light Snow', 73: 'Snow', 75: 'Heavy Snow', 77: 'Snow', 80: 'Light Showers', 81: 'Showers',
+  82: 'Heavy Showers', 85: 'Snow Showers', 86: 'Snow Showers', 95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms'
+};
+function skyFor(c, day) {
+  if (c === 0) return day ? 'sun' : 'moon';
+  if (c < 3) return day ? 'partsun' : 'partmoon';
+  if (c === 3) return 'cloud';
+  if (c < 50) return 'fog';
+  if (c >= 95) return 'storm';
+  return (c >= 71 && c <= 77) || c >= 85 ? 'snow' : 'rain';
+}
+var report = null, wxTimer, wxRequest;
+function drawWeather() {
+  var fresh = report && Date.now() - report.at < 2 * 3600000;      // better no weather than old weather
+  $('weather').hidden = document.querySelector('.scrim.right').hidden = !(prefs.weather && fresh);
+  if (!fresh) return;
+  $('wxIcon').innerHTML = SKY[skyFor(report.code, report.day)];
+  $('wxTemp').textContent = degrees(report.c);
+  $('wxText').textContent = (WORDS[report.code] || 'Weather') + ' in ' + PLACE.name;
+}
+function loadWeather() {
+  clearTimeout(wxTimer);
+  if (asleep || (!prefs.weather && panel !== 'forecast')) return drawWeather();
+  if (report && Date.now() - report.at < 600000) {
+    wxTimer = setTimeout(loadWeather, 600000);
+    return drawWeather();
+  }
+  if (wxRequest) wxRequest.abort();
+  var x = wxRequest = new XMLHttpRequest();
+  x.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=' + PLACE.lat + '&longitude=' + PLACE.lon +
+    '&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m' +
+    '&hourly=temperature_2m,weather_code,is_day,precipitation_probability' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max' +
+    '&timezone=auto&forecast_days=8');
+  x.timeout = 10000;
+  x.onload = function () {
+    try {
+      var d = JSON.parse(x.responseText), c = d.current;
+      if (typeof c.temperature_2m === 'number') report = { c: c.temperature_2m, code: c.weather_code, day: c.is_day === 1, at: Date.now(), full: d };
+    } catch (e) {}
+  };
+  x.onloadend = function () {
+    if (x !== wxRequest) return;
+    wxRequest = null;
+    drawWeather();
+    if (panel === 'forecast') drawForecast();
+    if (!asleep) wxTimer = setTimeout(loadWeather, report && Date.now() - report.at < 60000 ? 601000 : 60000);
+  };
+  x.send();
+}
+
+/* ---------- The moving sky ---------- */
+// Drawn once per kind of weather. Each layer repeats itself halfway, so sliding it by half never shows a seam.
+var skyNow = '';
+function layer(cls, w, h, seconds, draw) {
+  var c = element('canvas', cls);
+  c.width = w; c.height = h;
+  if (seconds) c.style.animationDuration = seconds + 's';
+  draw(c.getContext('2d'), w, h);
+  $('sky').appendChild(c);
+  return c;
+}
+function falling(count, seconds, dot) {
+  layer('fall', 960, 1080, seconds, function (g, w, h) {
+    for (var i = 0; i < count; i++) {
+      var x = Math.random() * w, y = Math.random() * h / 2, size = Math.random();
+      [y - h / 2, y, y + h / 2].forEach(function (at) { dot(g, x, at, size); });
+    }
+  });
+}
+function rainfall(count, seconds, length, alpha) {
+  falling(count, seconds, function (g, x, y, size) {
+    var n = length * (.6 + size * .4);
+    g.strokeStyle = 'rgba(205, 226, 255, ' + alpha * (.5 + size / 2) + ')';
+    g.lineWidth = .7 + size * .6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - n * .05, y + n); g.stroke();
+  });
+}
+function snowfall(count, seconds, radius) {
+  falling(count, seconds, function (g, x, y, size) {
+    g.fillStyle = 'rgba(255, 255, 255, ' + (.45 + size * .5) + ')';
+    g.beginPath(); g.arc(x, y, radius * (.5 + size), 0, 7); g.fill();
+  });
+}
+function clouds(count, top, height, seconds, rgb, alpha) {
+  var c = layer('drift', 960, 270, seconds, function (g, w, h) {
+    for (var i = 0; i < count; i++) {
+      var cx = (i + Math.random() * .7) * w / 2 / count, cy = h * (.35 + Math.random() * .25), wide = 60 + Math.random() * 60;
+      for (var k = 0; k < 14; k++) {
+        var x = cx + (Math.random() - .5) * wide * 2, y = cy + (Math.random() - .35) * 44, rad = 26 + Math.random() * 36;
+        [x - w / 2, x, x + w / 2, x + w].forEach(function (at) {
+          var f = g.createRadialGradient(at, y, 0, at, y, rad);
+          f.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')'); f.addColorStop(1, 'rgba(' + rgb + ',0)');
+          g.fillStyle = f; g.fillRect(at - rad, y - rad, rad * 2, rad * 2);
+        });
+      }
+    }
+  });
+  c.style.top = top + 'px'; c.style.height = height + 'px';
+}
+function stars(count, cls) {
+  layer('still ' + cls, 1920, 1080, 0, function (g, w, h) {
+    for (var i = 0; i < count; i++) {
+      g.fillStyle = 'rgba(255,255,255,' + (.25 + Math.random() * .7) + ')';
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h * .8, .7 + Math.random() * 1.5, 0, 7); g.fill();
+    }
+  });
+}
+var SKIES = {
+  clearDay: '#1b66bd, #78b9ec', clearNight: '#060b22, #27346a', cloudDay: '#466381, #8ba0b4', cloudNight: '#131a2c, #39435b',
+  rainDay: '#36475a, #71828f', rainNight: '#0d1320, #2d384a', snowDay: '#4d6079, #8d9db0', snowNight: '#1a2236, #4a566f',
+  fogDay: '#56626e, #8c969f', fogNight: '#20262f, #4c555f', stormDay: '#262c3b, #545c70', stormNight: '#0a0d18, #2a3044'
+};
+function paintSky(code, day) {
+  var kind = skyFor(code, true), key = code + (day ? 'd' : 'n');
+  if (key === skyNow) return;
+  clearSky();
+  skyNow = key;
+  var mood = { sun: 'clear', partsun: 'clear', cloud: 'cloud' }[kind] || kind, light = day ? '255,255,255' : '132,146,176';
+  $('sky').style.background = 'linear-gradient(' + SKIES[mood + (day ? 'Day' : 'Night')] + ')';
+  if (mood === 'clear') {
+    if (day) $('sky').appendChild(element('div', 'sun'));
+    else { stars(170, ''); stars(60, 'twinkle'); $('sky').appendChild(element('div', 'moon')); }
+    if (code === 1) clouds(1, 60, 460, 200, light, .2);
+    if (code === 2) { clouds(2, 20, 480, 170, light, .3); clouds(2, 300, 620, 110, light, .24); }
+    return;
+  }
+  var dark = mood === 'rain' || mood === 'storm', tone = dark ? (day ? '150,165,183' : '78,90,114') : day ? '188,201,215' : light;
+  clouds(4, -90, 520, 190, tone, .3); clouds(3, 90, 640, 120, tone, .22);
+  if (mood === 'fog') { clouds(5, 380, 420, 90, tone, .2); clouds(5, 640, 480, 140, tone, .24); }
+  if (dark) {
+    var heavy = [55, 65, 67, 82, 95, 96, 99].indexOf(code) >= 0, thin = [51, 56, 61, 80].indexOf(code) >= 0;
+    rainfall(thin ? 60 : heavy ? 260 : 150, 1.1, 22, .38);
+    rainfall(thin ? 25 : heavy ? 110 : 60, .75, 40, .55);
+  }
+  if (mood === 'snow') { snowfall(150, 15, 1.3); snowfall(60, 9, 2.4); }
+  if (mood === 'storm') $('sky').appendChild(element('div', 'flash'));
+}
+function clearSky() { skyNow = ''; $('sky').innerHTML = ''; }
+
+/* ---------- Weather page ---------- */
+function showDays(on) {
+  $('forecast').classList.toggle('days', on);
+  $('fxSwitch').textContent = on ? 'Today' : '8-Day Forecast';
+}
+$('fxSwitch').onclick = function () { showDays(!$('forecast').classList.contains('days')); };
+function degrees(c) { return Math.round(prefs.celsius ? c : c * 9 / 5 + 32) + '°'; }
+function hourLabel(iso, minutes) {              // '2026-12-22T21:00', already in the place's own time
+  var h = +iso.slice(11, 13), m = iso.slice(13, 16);
+  if (prefs.h24) return ('0' + h).slice(-2) + m;
+  return (h % 12 || 12) + (minutes ? m : '') + (h < 12 ? ' AM' : ' PM');
+}
+function rain(p) { return p >= 10 ? Math.round(p / 5) * 5 + '%' : ''; }
+function drawForecast() {
+  var ok = report && report.full && Date.now() - report.at < 2 * 3600000;
+  $('fxBody').hidden = !ok; $('fxNone').hidden = !!ok;
+  paintSky(ok ? report.code : 0, ok ? report.day : false);
+  if (!ok) return;
+  var d = report.full, c = d.current, H = d.hourly, D = d.daily;
+  $('fxPlace').textContent = PLACE.name;
+  $('fxTemp').textContent = degrees(c.temperature_2m);
+  $('fxText').textContent = WORDS[c.weather_code] || '';
+  $('fxRange').textContent = 'High ' + degrees(D.temperature_2m_max[0]) + '   Low ' + degrees(D.temperature_2m_min[0]);
+  $('fxFacts').innerHTML = [
+    ['Feels Like', degrees(c.apparent_temperature)], ['Humidity', Math.round(c.relative_humidity_2m) + '%'],
+    ['Wind', prefs.celsius ? Math.round(c.wind_speed_10m) + ' km/h' : Math.round(c.wind_speed_10m / 1.609) + ' mph'],
+    report.day ? ['Sunset', hourLabel(D.sunset[0], true)] : ['Sunrise', hourLabel(c.time < D.sunrise[0] ? D.sunrise[0] : D.sunrise[1], true)]
+  ].map(function (f) { return '<div class="fact"><small>' + f[0] + '</small>' + f[1] + '</div>'; }).join('');
+
+  var at = 0, hours = '';
+  while (at < H.time.length - 1 && H.time[at].slice(0, 13) < c.time.slice(0, 13)) at++;
+  for (var i = at; i < at + 10 && i < H.time.length; i++) {
+    hours += '<div class="hour"><small>' + (i === at ? 'Now' : hourLabel(H.time[i])) + '</small>' + SKY[skyFor(H.weather_code[i], H.is_day[i] === 1)] +
+      '<em>' + rain(H.precipitation_probability[i]) + '</em><b>' + degrees(i === at ? c.temperature_2m : H.temperature_2m[i]) + '</b></div>';
+  }
+  $('fxHours').innerHTML = hours;
+
+  // Each day's bar sits on one shared scale, from the week's lowest to its highest.
+  var lo = Math.min.apply(null, D.temperature_2m_min), hi = Math.max.apply(null, D.temperature_2m_max), span = Math.max(1, hi - lo);
+  $('fxDays').innerHTML = D.time.map(function (day, i) {
+    var p = day.split('-'), a = D.temperature_2m_min[i], b = D.temperature_2m_max[i];
+    var name = i ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'long' }) : 'Today';
+    return '<div class="day"><b>' + name + '</b>' + SKY[skyFor(D.weather_code[i], true)] + '<em>' + rain(D.precipitation_probability_max[i]) + '</em><span>' + degrees(a) +
+      '</span><div class="bar"><i style="left:' + (a - lo) / span * 100 + '%;right:' + (hi - b) / span * 100 + '%"></i></div><b class="high">' + degrees(b) + '</b></div>';
+  }).join('');
+}
+
+/* ---------- Apps and inputs ---------- */
+var apps = [], inputs = [], seen = '', loadTimer;
+function element(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+// Store icons are logos on a solid colour: carry that colour across the wide tile.
+function tint(tile, img) {
+  try {
+    var c = document.createElement('canvas'), g = c.getContext('2d'), w = img.naturalWidth, h = img.naturalHeight;
+    c.width = w; c.height = h;
+    g.drawImage(img, 0, 0);
+    var p = g.getImageData(3, h >> 1, 1, 1).data;
+    if (p[3] < 250) return;
+    tile.style.background = 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')';
+    img.style.width = img.style.height = '146px';
+  } catch (e) {}
+}
+function appTile(a) {
+  var b = element('button', 'app'), tile = element('i', '', a.icon ? '' : a.title.charAt(0));
+  if (a === WEATHER) {
+    tile.className = 'weather-tile'; tile.innerHTML = SKY.partsun;
+  } else if (a.icon) {
+    var img = element('img');
+    img.alt = '';
+    img.onload = function () { tint(tile, img); };
+    img.onerror = function () { tile.textContent = a.title.charAt(0); };
+    img.src = a.icon;
+    tile.appendChild(img);
+  }
+  b.appendChild(tile);
+  b.appendChild(element('b', '', a.title));
+  b.onclick = function () { if (a === WEATHER) open('forecast'); else launch('app', a.id, a.title); };
+  b.key = 'app ' + a.id;
+  return b;
+}
+function inputPill(d) {
+  var b = element('button', 'input');
+  b.innerHTML = d.port ? ICON.hdmi : ICON.screen;
+  b.appendChild(document.createTextNode(d.title));
+  b.onclick = function () { launch('input', d.id, d.title); };
+  b.key = 'input ' + d.id;
+  return b;
+}
+function fill(track, list) {
+  track.innerHTML = ''; track.style.transform = '';
+  list.forEach(function (b) { track.appendChild(b); });
+  return list;
+}
+function loadCatalogue() {
+  clearTimeout(loadTimer);
+  if (!GH) return;
+  GH.catalogue(function (err, cat) {
+    if (err) return void (loadTimer = setTimeout(loadCatalogue, 2000));   // Glasshouse may still be starting
+    var a = cat.apps.filter(function (x) {
+      return !x.hidden && SKIP.indexOf(x.id) < 0 && x.title !== 'Local Gallery' && !/^com\.webos\.app\.(hdmi\d|livetv)/.test(x.id);
+    });
+    var streaming = FIRST.map(function (id) { return a.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+    var airplay = a.filter(function (x) { return x.id === AIRPLAY; });
+    a = airplay.concat(WEATHER, streaming, a.filter(function (x) { return streaming.indexOf(x) < 0 && x.id !== AIRPLAY; }));
+    a = a.filter(function (x) { return !x.folder; }).concat(a.filter(function (x) { return x.folder; }));
+    var i = cat.inputs.filter(function (x) { return !x.hidden && !x.tuner && x.id !== AIRPLAY; });
+    var now = JSON.stringify([a, i]);
+    if (now === seen) return;
+    seen = now;
+    var key = focused && focused.key;
+    apps = fill($('apps'), a.map(appTile));
+    inputs = fill($('inputs'), i.map(inputPill));
+    if (panel === 'launcher' && (!focused || key)) {
+      focus(apps.concat(inputs).filter(function (b) { return b.key === key; })[0] || apps[0] || $('toPhotos'));
+    }
+  });
+}
+function launch(kind, id, title) {
+  if (!GH) return;
+  leaving = true;
+  GH.open(kind, id, function (err) {
+    if (!err) return;
+    leaving = false;
+    toast("Couldn't open " + title);
+  });
+}
+
+/* ---------- Photo browser ---------- */
+var thumbs = null;
+function buildThumbs() {
+  if (thumbs) return;
+  thumbs = PHOTOS.map(function (p, i) {
+    var b = element('button', 'thumb'), im = element('img');
+    b.setAttribute('aria-label', 'Photo ' + (i + 1));
+    im.src = 'thumbs/' + p.f; im.alt = '';
+    b.appendChild(im);
+    b.onclick = function () { if (i !== current) show(i); };
+    $('photos').appendChild(b);
+    return b;
+  });
+  markCurrent();
+}
+function markCurrent() {
+  (thumbs || []).forEach(function (t, i) { t.classList.toggle('current', i === current); });
+  $('count').textContent = (current + 1) + ' of ' + PHOTOS.length;
+}
+
+/* ---------- Settings ---------- */
+var INTERVALS = [['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'], ['300', '5 minutes'], ['900', '15 minutes'],
+  ['1800', '30 minutes'], ['3600', '1 hour'], ['14400', '4 hours'], ['28800', '8 hours'], ['43200', '12 hours'], ['86400', '1 day'], ['604800', '1 week']];
+var FORM = [
+  ['Home', [['homeOpensApps', 'Home Button Opens Apps'], ['downOpensInputs', 'Down Button Opens Inputs'],
+    ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On'], ['nightDim', 'Dim at Night', dim], ['tv', 'TV Settings', openTvSettings]]],
+  ['Photos', [['keep', 'Keep This Photo', keepChanged], ['interval', 'Change Photo Every', restart], ['shuffle', 'Shuffle', reorder],
+    ['shift', 'Shift to Prevent Burn-In', drift]]],
+  ['Clock and Weather', [['saverInfo', 'Show on Screen Saver', applyWidgets], ['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
+    ['weather', 'Show Weather', loadWeather], ['celsius', 'Celsius', drawWeather]]]
+];
+var rows = [];
+function intervalIndex() {
+  for (var i = 0; i < INTERVALS.length; i++) if (INTERVALS[i][0] === prefs.interval) return i;
+  return 7;
+}
+FORM.forEach(function (g) {
+  var group = element('div', 'group');
+  g[1].forEach(function (r) {
+    var key = r[0], b = element('button', 'row'), end = element('div', key === 'interval' || key === 'tv' ? 'value' : 'switch');
+    b.appendChild(element('span', '', r[1])); b.appendChild(end);
+    b.draw = function () {
+      if (key === 'interval' || key === 'shuffle') b.classList.toggle('idle', prefs.keep);
+      if (key === 'tv') return;
+      if (key === 'interval') { end.innerHTML = INTERVALS[intervalIndex()][1] + ICON.updown; return; }
+      var on = key === 'powerOn' ? powerOn : prefs[key];
+      end.classList.toggle('on', on);
+      b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on);
+    };
+    b.change = function (d) {
+      if (key === 'powerOn') return setPowerOn(!powerOn);
+      if (key === 'interval') setPref(key, INTERVALS[(intervalIndex() + d + INTERVALS.length) % INTERVALS.length][0]);
+      else if (key !== 'tv') setPref(key, !prefs[key]);
+      b.draw();
+      if (r[2]) r[2]();
+    };
+    b.adjustable = key === 'interval';
+    b.onclick = function () { b.change(1); };
+    b.draw();
+    group.appendChild(b); rows.push(b);
+  });
+  $('form').appendChild(element('div', 'group-title', g[0])); $('form').appendChild(group);
+});
+// Whether switching the TV on starts here. The TV's own setting, held by Glasshouse.
+var powerOn = false;
+function api(method, url, body, cb) {
+  var x = new XMLHttpRequest();
+  x.open(method, url);
+  x.timeout = 10000;
+  if (body) x.setRequestHeader('Content-Type', 'application/json');
+  x.onloadend = function () {
+    var d = null;
+    try { d = JSON.parse(x.responseText); } catch (e) {}
+    cb(x.status === 200 && d && d.ok !== false ? d : null);
+  };
+  x.send(body ? JSON.stringify(body) : null);
+}
+function drawRows() { rows.forEach(function (r) { r.draw(); }); }
+function loadPowerOn() {
+  if (GH) api('GET', '/api/home', null, function (d) { if (d) { powerOn = !!d.homeAutoLaunch; drawRows(); } });
+}
+function setPowerOn(on) {
+  powerOn = on; drawRows();
+  api('POST', '/api/control', { action: 'homeAutoLaunch', value: on }, function (d) {
+    if (d) return;
+    powerOn = !on; drawRows();
+    toast("Couldn't change that setting");
+  });
+}
+function openTvSettings() {
+  // LG's settings app isn't in Glasshouse's list, so the TV is asked directly.
+  if (!window.PalmServiceBridge) return toast("Couldn't open TV Settings");
+  bridge = new PalmServiceBridge();
+  bridge.onservicecallback = function (msg) {
+    var ok; try { ok = JSON.parse(msg).returnValue !== false; } catch (e) {}
+    if (!ok) toast("Couldn't open TV Settings");
+  };
+  bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'com.palm.app.settings' }));
+}
+var bridge;       // kept, or its reply is lost
+
+/* ---------- Focus and panels ---------- */
+var PANELS = ['launcher', 'browser', 'settings', 'forecast'];
+var panel = '', focused = null, idleTimer, toastTimer;
+function focus(el, still) {
+  if (focused) focused.classList.remove('focus');
+  focused = el || null;
+  if (!el) return;
+  el.classList.add('focus');
+  if (!still && rows.indexOf(el) >= 0) {
+    var room = $('form').parentNode.clientHeight - 40;
+    $('form').style.transform = 'translateY(' + -Math.max(0, Math.min($('form').offsetHeight - room, el.offsetTop + 30 - room / 2)) + 'px)';
+  }
+  var track = el.parentNode;
+  if (still || !track.classList.contains('track')) return;
+  // Keep the focused tile centred, without running past either end.
+  var view = track.parentNode.clientWidth - (track.id === 'inputs' ? 108 : 176), last = track.lastChild, total = last.offsetLeft + last.offsetWidth - track.firstChild.offsetLeft;
+  var x = el.offsetLeft - track.firstChild.offsetLeft + el.offsetWidth / 2 - view / 2;
+  track.style.transform = 'translateX(' + -Math.max(0, Math.min(total - view, x)) + 'px)';
+}
+function open(name, target) {
+  if (panel === 'forecast' && name !== 'forecast') setTimeout(function () { if (panel !== 'forecast') clearSky(); }, 500);
+  panel = name;
+  if (name === 'browser') buildThumbs();
+  if (name === 'settings') loadPowerOn();
+  if (name === 'forecast') { showDays(false); drawForecast(); loadWeather(); }
+  PANELS.forEach(function (p) { $(p).classList.toggle('shown', p === name); });
+  root.classList.toggle('open', !!name);
+  root.classList.toggle('lifted', name === 'launcher' || name === 'browser');
+  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : name === 'settings' ? rows[0] : name === 'forecast' ? $('fxSwitch') : null));
+  touch();
+}
+// Down from the wallpaper: straight to the inputs.
+function openInputs() {
+  if (prefs.downOpensInputs && inputs.length) open('launcher', inputs[0]);
+  else open('browser');
+}
+function touch() {
+  lastTouch = performance.now(); dim();
+  clearTimeout(idleTimer);
+  if (panel && !asleep) idleTimer = setTimeout(function () { open(''); }, panel === 'forecast' ? 180000 : 45000);
+}
+function back() {
+  if (panel === 'browser') open('launcher', $('toPhotos'));
+  else if (panel === 'settings') open('launcher', $('toSettings'));
+  else if (panel === 'forecast') open('launcher', apps.filter(function (b) { return b.key === 'app weather'; })[0]);
+  else open('');
+}
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('shown');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { $('toast').classList.remove('shown'); }, 2600);
+}
+$('toPhotos').innerHTML = ICON.photos;
+$('toSettings').innerHTML = ICON.gear;
+$('toPhotos').onclick = function () { open('browser'); };
+$('toSettings').onclick = function () { open('settings'); };
+$('keep').innerHTML = ICON.pin + '<span>Keep This Photo</span>';
+$('keep').onclick = function () { setKeep(!prefs.keep); };
+
+// The rows of the open panel, top to bottom.
+function grid() {
+  if (panel === 'launcher') return [apps, inputs.concat($('toPhotos'), $('toSettings'))].filter(function (r) { return r.length; });
+  if (panel === 'browser') return [[$('keep')], thumbs];
+  return rows.map(function (r) { return [r]; });
+}
+function vertical(d) {
+  if (panel === 'forecast') { if (d > 0) back(); return; }
+  var g = grid(), y = 0;
+  g.forEach(function (r, i) { if (r.indexOf(focused) >= 0) y = i; });
+  if (d > 0 && y === g.length - 1) { if (panel !== 'settings') open(''); return; }
+  var row = g[y + d];
+  if (!row) return;
+  if (panel === 'browser' && row === thumbs) return focus(thumbs[current]);
+  // Land on whatever is nearest on screen.
+  var from = focused.getBoundingClientRect(), x = from.left + from.width / 2, best = row[0], gap = Infinity;
+  row.forEach(function (b) {
+    var r = b.getBoundingClientRect(), dist = Math.abs(r.left + r.width / 2 - x);
+    if (r.left >= 0 && r.right <= 1920 && dist < gap) { gap = dist; best = b; }
+  });
+  focus(best);
+}
+function horizontal(d) {
+  if (panel === 'forecast') return;
+  if (focused && focused.adjustable) return focused.change(d);
+  grid().forEach(function (r) {
+    var i = r.indexOf(focused);
+    if (i >= 0 && r[i + d]) { focus(r[i + d]); d = 0; }
+  });
+}
+
+var KEYS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'ok', 461: 'back', 27: 'back',
+  415: 'play', 19: 'pause', 413: 'pause', 10252: 'toggle' };
+document.addEventListener('keydown', function (e) {
+  var k = KEYS[e.keyCode];
+  if (!k) return;
+  e.preventDefault();
+  if (e.repeat && (!panel || k === 'ok' || k === 'back')) return;
+  touch();
+  if (k === 'back') return back();
+  if (k === 'play' || k === 'pause') return setKeep(k === 'pause');
+  if (k === 'toggle') return setKeep(!prefs.keep);
+  if (!panel) return k === 'left' ? step(-1) : k === 'right' ? step(1) : k === 'down' ? openInputs() : open('launcher');
+  if (k === 'ok') { if (focused) focused.click(); }
+  else if (k === 'up' || k === 'down') vertical(k === 'down' ? 1 : -1);
+  else horizontal(k === 'right' ? 1 : -1);
+});
+// Magic Remote pointer and wheel
+document.addEventListener('mouseover', function (e) {
+  var b = e.target.closest('button');
+  if (b && panel) { focus(b, true); touch(); }
+});
+document.addEventListener('mousemove', touch);
+document.addEventListener('click', function (e) {
+  if (e.isTrusted && !e.target.closest('.panel')) open(panel ? '' : 'launcher');
+});
+if (GH && GH.onWheel) GH.onWheel(function (d) { if (panel === 'settings') vertical(d); else if (panel === 'launcher' || panel === 'browser') horizontal(d); touch(); });
+
+/* ---------- Sleeping behind apps, and the Home button ---------- */
+var asleep = false, leaving = false, lastBeat = Date.now(), screenOff = false, wokeAt = 0;
+// The TV was just switched on, seen as a gap in the heartbeats or the screen coming back.
+function noticeWake(off) {
+  if (Date.now() - lastBeat > 60000 || (screenOff && !off)) wokeAt = Date.now();
+  lastBeat = Date.now(); screenOff = off;
+  return Date.now() - wokeAt < 6000;
+}
+function sleep(on) {
+  if (on === asleep) return;
+  asleep = on;
+  if (on) {
+    [slideTimer, clockTimer, wxTimer, idleTimer].forEach(clearTimeout);
+    if (wxRequest) wxRequest.abort();
+  } else {
+    leaving = false; arrivedAt = Date.now();
+    clockLoop(); schedule(); loadWeather(); loadCatalogue(); touch();
+  }
+}
+function covered() { return document.hidden || !!(GH && GH.isCovered()); }
+document.addEventListener('visibilitychange', function () { sleep(covered()); });
+// Home opens the apps, and closes them again. The TV can report one press several times, so a report
+// close behind another is the same press; coming back from an app settles for longer.
+var lastHome = 0, arrivedAt = 0;
+document.addEventListener('webOSRelaunch', function (e) {
+  if (e.detail && e.detail.preload) return;               // loaded ahead of time, not opened
+  var now = Date.now(), again = now - lastHome < 400, justWoke = noticeWake(false);
+  sleep(false); leaving = false;
+  if (e.detail && e.detail.standby) return open('');
+  lastHome = now;
+  if (justWoke || !prefs.homeOpensApps) open('');
+  else if (panel !== 'launcher') { if (!again) open('launcher'); }
+  else if (!again && now - arrivedAt > 1500) open('');
+});
+if (GH) {
+  GH.onCovered(function () { sleep(covered()); });
+  GH.onChanged(loadCatalogue);
+  GH.storage.onChange(loadPrefs);
+  if (GH.onBeat) GH.onBeat(function (v) {
+    if (noticeWake(v.screenOff) && panel) open('');       // switching on starts on the wallpaper
+  });
+}
+
+/* ---------- Always On: this wallpaper in place of LG's screen saver ---------- */
+// LG asks before its screen saver starts, which it only does when nothing is playing. Always On says
+// no, and brings the wallpaper to the front if an app or input was left idle over it.
+var CLIENT = 'com.aerial.home', saver = null, standbys = 0;
+function watchScreenSaver() {
+  if (!window.PalmServiceBridge) return;
+  saver = new PalmServiceBridge();
+  saver.onservicecallback = function (msg) {
+    var m; try { m = JSON.parse(msg); } catch (e) { return; }
+    if (m.returnValue === false) return void setTimeout(watchScreenSaver, 30000);
+    if (m.subscribed || (m.timestamp === undefined && !m.state) || !prefs.alwaysOn) return;
+    var reply = new PalmServiceBridge();
+    reply.onservicecallback = function () { reply = null; };
+    reply.call('luna://com.webos.service.tvpower/power/responseScreenSaverRequest',
+      JSON.stringify({ clientName: CLIENT, ack: false, timestamp: m.timestamp }));
+    standby();
+  };
+  saver.call('luna://com.webos.service.tvpower/power/registerScreenSaverRequest', JSON.stringify({ subscribe: true, clientName: CLIENT }));
+}
+var raise;            // kept, or its reply is lost
+function standby() {
+  standbys++;
+  open('');
+  if (!covered()) return;
+  raise = new PalmServiceBridge();
+  raise.onservicecallback = function () {};
+  raise.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'com.tvweb.home', params: { standby: true } }));
+}
+
+/* ---------- Start ---------- */
+reorder(); drawKeep(); applyWidgets();
+setTimeout(begin, 2500);          // if the saved settings are slow to arrive
+clockLoop(); loadWeather(); loadPrefs(); loadCatalogue(); watchScreenSaver();

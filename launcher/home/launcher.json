@@ -1,0 +1,139 @@
+{
+  "settings": [
+    {
+      "key": "alwaysOn",
+      "type": "toggle",
+      "label": "Always On",
+      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: LG's screen saver and automatic power-off.",
+      "default": true
+    },
+    {
+      "key": "nightDim",
+      "type": "toggle",
+      "label": "Dim at night",
+      "help": "From 9 PM to 7 AM, the wallpaper dims after 5 minutes without a button press. Any button brings it back.",
+      "default": true
+    },
+    {
+      "key": "homeOpensApps",
+      "type": "toggle",
+      "label": "Home button opens and closes the apps",
+      "help": "Off: Home shows the wallpaper, and Up opens the apps.",
+      "default": true
+    },
+    {
+      "key": "downOpensInputs",
+      "type": "toggle",
+      "label": "Down button opens the inputs",
+      "help": "Off: Down on the wallpaper opens the photos.",
+      "default": true
+    },
+    {
+      "key": "keep",
+      "type": "toggle",
+      "label": "Keep this photo",
+      "help": "The photo on the TV stays up until you turn this off or pick another.",
+      "default": false
+    },
+    {
+      "key": "interval",
+      "type": "select",
+      "label": "Change photo every",
+      "default": "14400",
+      "options": [
+        {
+          "value": "10",
+          "label": "10 seconds"
+        },
+        {
+          "value": "30",
+          "label": "30 seconds"
+        },
+        {
+          "value": "60",
+          "label": "1 minute"
+        },
+        {
+          "value": "300",
+          "label": "5 minutes"
+        },
+        {
+          "value": "900",
+          "label": "15 minutes"
+        },
+        {
+          "value": "1800",
+          "label": "30 minutes"
+        },
+        {
+          "value": "3600",
+          "label": "1 hour"
+        },
+        {
+          "value": "14400",
+          "label": "4 hours"
+        },
+        {
+          "value": "28800",
+          "label": "8 hours"
+        },
+        {
+          "value": "43200",
+          "label": "12 hours"
+        },
+        {
+          "value": "86400",
+          "label": "1 day"
+        },
+        {
+          "value": "604800",
+          "label": "1 week"
+        }
+      ]
+    },
+    {
+      "key": "shuffle",
+      "type": "toggle",
+      "label": "Shuffle",
+      "default": true
+    },
+    {
+      "key": "shift",
+      "type": "toggle",
+      "label": "Shift to prevent burn-in",
+      "help": "Every two minutes the photo glides a few pixels, slightly enlarged.",
+      "default": false
+    },
+    {
+      "key": "saverInfo",
+      "type": "toggle",
+      "label": "Show clock and weather on the screen saver",
+      "help": "Off: only the wallpaper shows when nobody is using the TV. They still appear with the apps.",
+      "default": true
+    },
+    {
+      "key": "clock",
+      "type": "toggle",
+      "label": "Show clock",
+      "default": true
+    },
+    {
+      "key": "h24",
+      "type": "toggle",
+      "label": "24-hour time",
+      "default": false
+    },
+    {
+      "key": "weather",
+      "type": "toggle",
+      "label": "Show weather",
+      "default": true
+    },
+    {
+      "key": "celsius",
+      "type": "toggle",
+      "label": "Celsius",
+      "default": false
+    }
+  ]
+}

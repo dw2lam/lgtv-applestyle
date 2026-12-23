@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>Aerial</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage"><div id="drift">
+    <div class="photo"><img alt=""><canvas class="skirt"></canvas><canvas class="veil"></canvas></div>
+    <div class="photo"><img alt=""><canvas class="skirt"></canvas><canvas class="veil"></canvas></div>
+  </div></div>
+  <div id="scrims"><div class="scrim left"></div><div class="scrim right"></div></div>
+
+  <div id="ambient">
+    <div id="clock" class="widget left"><div class="big" id="time"></div><div class="sub" id="date"></div></div>
+    <div id="weather" class="widget right" hidden>
+      <div class="big"><span id="wxIcon"></span><span id="wxTemp"></span></div>
+      <div class="sub" id="wxText"></div>
+    </div>
+  </div>
+
+  <section id="launcher" class="panel sheet" aria-label="Apps">
+    <div class="strip"><div class="track" id="apps"></div></div>
+    <div id="dock">
+      <div class="strip" id="inputStrip"><div class="track" id="inputs"></div></div>
+      <button id="toPhotos" class="round" aria-label="Photos"></button>
+      <button id="toSettings" class="round" aria-label="Settings"></button>
+    </div>
+  </section>
+
+  <section id="browser" class="panel sheet" aria-label="Photos">
+    <header>
+      <h1>Photos</h1><span class="note" id="count"></span>
+      <button id="keep" class="input"></button>
+    </header>
+    <div class="strip"><div class="track" id="photos"></div></div>
+  </section>
+
+  <section id="settings" class="panel" aria-label="Settings"><h1>Settings</h1><div id="view"><div id="form"></div></div></section>
+
+  <section id="forecast" class="panel" aria-label="Weather">
+    <div id="sky"></div>
+    <div id="fxBody">
+      <h2 id="fxPlace"></h2><div id="fxTemp"></div><div id="fxText"></div><div id="fxRange"></div>
+      <div id="fxToday"><div class="card" id="fxHours"></div><div id="fxFacts"></div></div>
+      <div class="card" id="fxDays"></div>
+      <button id="fxSwitch" class="input"></button>
+    </div>
+    <p id="fxNone">Weather isn't available right now.</p>
+  </section>
+
+  <div id="toast" class="panel"></div>
+  <div id="shade"></div>
+  <script src="photos.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

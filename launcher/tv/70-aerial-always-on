@@ -1,0 +1,23 @@
+#!/bin/sh
+# webosbrew boot hook for the Aerial launcher's "Always On" setting.
+# On (the default): the TV's own automatic power-offs are switched off. Off: they are put back on.
+# Follows the setting within 15 s. To uninstall: turn Always On off, wait, delete this file, restart.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
+STATE=/var/lib/tvweb/home-launcher/state/own.json
+PIDF=/tmp/aerial-always-on.pid
+[ -f "$PIDF" ] && kill "$(cat "$PIDF")" 2>/dev/null
+(
+  last=
+  while true; do
+    want=off
+    grep -q '"alwaysOn" *: *false' "$STATE" 2>/dev/null && want=on
+    if [ "$want" != "$last" ]; then
+      luna-send -n 1 luna://com.webos.settingsservice/setSystemSettings \
+        "{\"category\":\"time\",\"settings\":{\"noSignalAutoOff\":\"$want\",\"autoOff15Min\":\"$want\",\"autoOff2HourOnTimer\":\"$want\"}}" 2>/dev/null |
+        grep -q '"returnValue": *true' && last=$want
+    fi
+    sleep 15
+  done
+) >/dev/null 2>&1 &
+echo $! > "$PIDF"
+exit 0

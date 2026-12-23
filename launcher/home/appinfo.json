@@ -1,0 +1,12 @@
+{
+  "id": "com.aerial.home",
+  "version": "1.0.0",
+  "vendor": "Aerial",
+  "type": "web",
+  "main": "index.html",
+  "title": "Aerial",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}
