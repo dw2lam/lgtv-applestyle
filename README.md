@@ -211,7 +211,7 @@ While Always On is on, an app nobody has touched for 10 minutes gives way to the
 Never, under **Return to Wallpaper** in Settings → Standby and Sleep. It stays out of the way while video or music is playing, or while an HDMI
 device is sending a picture; a paused video counts as left alone. If the TV can't tell, the app stays, so an app
 that never reports its state may not give way. Live TV always stays. It needs to have seen the remote used since the TV was
-last switched on at the wall or restarted. What it did is logged on the TV in `/tmp/aerial-always-on.log`.
+last switched on at the wall or restarted. After a power cut or restart, a TV that comes back on an empty input opens the wallpaper after about half a minute. What it did is logged on the TV in `/tmp/aerial-always-on.log`.
 
 On an OLED TV, leave **Shift to Prevent Burn‑In** on (the default) and let the photos change. For less risk,
 also turn off **Show Clock and Weather** in Standby and Sleep so that the clock and weather only appear with the apps, or turn Always On off.

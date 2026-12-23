@@ -8,6 +8,8 @@
 #    "Left alone" means no button pressed AND nothing playing: no video or music, and no picture from
 #    an HDMI device. LG's screen saver has no part in it. Whenever the TV's answer isn't clear, or it
 #    has never seen this remote press a button, it leaves the app where it is.
+#    After a power cut or a restart some TVs come back on their last input, not on Home. If that one is
+#    empty and nobody has pressed anything, the wallpaper opens after about half a minute.
 # 3. Sleep at Night: while the launcher sleeps, the backlight is lowered or the screen switched off.
 #    The backlight's own level is saved first, and put back when the TV wakes, another app opens or
 #    this starts again after a power cut.
@@ -174,13 +176,44 @@ idle_return() {
   since=$t
 }
 
+# Whether an input clearly shows nothing. Live TV counts here only: with no channel it reports no picture at all.
+empty_input() {
+  media=; video=
+  playing "$1" || return 0
+  case "$1" in *livetv*) ;; *) return 1 ;; esac
+  case "$media" in *'"foregroundAppInfo":[]'*) ;; *) return 1 ;; esac
+  case "$video" in *'"frameRate":'[1-9]*|*'"sourceInput":{"width":'[1-9]*|*'"muted":false'*) return 1 ;; esac
+  case "$video" in *'"frameRate":0'*'"returnValue":true'*) return 0 ;; esac
+  return 1
+}
+# Only in the first 5 minutes after a start, only until someone presses a button, and only once.
+start_home() {
+  [ -z "$begun" ] || return
+  if [ "$(now)" -gt 300 ] || [ -f "$PRESSED" ] || [ "$want" != off ]; then begun=1; return; fi
+  app="$(ask com.webos.applicationManager/getForegroundAppInfo '{}' | sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p')"
+  case "$app" in
+    '') return ;;
+    *.hdmi[0-9]|*.livetv) ;;
+    *) begun=1; return ;;
+  esac
+  if empty_input "$app"; then empty=$((empty + 1)); else empty=0; fi
+  [ "$empty" -ge 3 ] || return
+  begun=1
+  case "$(ask com.webos.settingsservice/getSystemSettings '{"category":"general","keys":["homeAutoLaunch"]}' | tr -d ' ')" in *'"homeAutoLaunch":"on"'*) ;; *) return ;; esac
+  [ "$(screen)" = Active ] || return
+  find_home
+  say "started on $app with nothing on it: opening the wallpaper ($HOME_ID)"
+  ask com.webos.applicationManager/launch "{\"id\":\"$HOME_ID\",\"params\":{\"standby\":true}}" >/dev/null
+}
+
 (
   trap 'kill $listeners 2>/dev/null; exit 0' TERM
-  last=; was=; clicks=; flag=; dark=; since="$(now)"; HOME_ID=
+  last=; was=; clicks=; flag=; dark=; begun=; empty=0; since="$(now)"; HOME_ID=
   find_home; say "started, launcher is $HOME_ID"
   while true; do
     always_on
     watch_inputs
+    start_home
     idle_return
     night
     rest
