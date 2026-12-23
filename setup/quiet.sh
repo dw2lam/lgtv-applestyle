@@ -1,19 +1,17 @@
 #!/bin/bash
 # Leave the TV more memory for what is on screen: switch off LG background services this setup has no use for,
 # and stop LG loading apps ahead of time that nobody asked for. Needs Glasshouse, which keeps it so after a
-# restart. Takes about a minute. Safe to run again.
+# restart. declutter.sh already does this; run it by itself to undo it, or on a TV you don't want to declutter.
+# Takes about a minute. Safe to run again.
 #   TV_HOST=192.168.1.50 ./quiet.sh          switch them off
 #   TV_HOST=192.168.1.50 ./quiet.sh undo     switch them all back on
 set -euo pipefail
 cd "$(dirname "$0")"; export TV_HOST="${TV_HOST:?set TV_HOST to the IP address of the TV, e.g. TV_HOST=192.168.1.50 ./quiet.sh}"
 
-# Glasshouse's names. What each is for, and so what goes with it:
-#   mycar          car status in LG's Home Hub            camera         webcams plugged in over USB
-#   contentminer   recognises what you watch, for ads     nudge          LG's tips and offers
-#   remotelogger   sends the TV's log to LG               servicelogger  logs which apps and consoles you use
-SERVICES="mycar camera contentminer nudge remotelogger servicelogger"
-# Still there and still open, a few seconds slower the first time.
-PRELOADED="com.webos.app.lgchannels com.webos.app.browser com.webos.app.membership amazon"
+# The lists are the ones at the top of declutter.sh, with what each is for.
+list() { sed -n "/^$1=\"\$/,/^\"\$/p" declutter.sh | sed '1d;$d' | tr '\n' ' '; }
+SERVICES="$(list SERVICES)"; PRELOADED="$(list PRELOADED)"
+[ -n "$SERVICES$PRELOADED" ] || { echo "Nothing is listed in declutter.sh." >&2; exit 1; }
 # Left alone on purpose: YouTube, Netflix and AirPlay (used most), Home and the inputs, voice search, the LG account
 # (the Content Store needs it), and everything Glasshouse doesn't know to be safe to switch off.
 

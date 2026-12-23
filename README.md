@@ -2,7 +2,7 @@
 
 Turn a rooted LG webOS TV into a calm, **Apple‑TV‑style home**: a full‑screen photo
 wallpaper with the clock and weather, and the TV's apps and inputs one button away.
-Plus a one‑command declutter that strips LG's ads, telemetry and promotional apps,
+Plus a one‑command declutter that strips LG's ads, telemetry, promotional apps and background services,
 and installs an ad‑free YouTube.
 
 It comes with eight sample landscapes, so it looks right the moment it's installed.
@@ -31,7 +31,7 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 
 **The setup kit**
 - **Declutter** through [Glasshouse](https://github.com/rorygallagher2024/glasshouse): uninstalls LG's games, promotions and ad channels, turns off ads, telemetry and tracking consents, and removes promotional apps LG pushes later.
-- **Less in the background**: switches off LG services this setup has no use for, and stops LG loading its channels, browser and Prime Video ahead of time (see [Background services](#background-services)).
+- **Less in the background**, as part of the declutter: switches off LG services this setup has no use for, and stops LG loading its channels, browser and Prime Video ahead of time (see [Background services](#background-services)).
 - **Ad‑free YouTube**: installs [YouTube AdFree](https://github.com/webosbrew/youtube-webos), with SponsorBlock, and stops apps updating themselves so it stays installed.
 - One script, `setup/setup.sh`, runs all of it on an already rooted TV.
 
@@ -48,7 +48,7 @@ This repo is that web app (the launcher) plus the scripts that drive the API.
 ```
 launcher/   the Aerial home screen (web app served by Glasshouse as the "own" home),
             and in drawer/ the sheet that the Input button opens over other apps
-setup/      declutter, quiet, YouTube AdFree, and setup.sh that runs everything
+setup/      declutter, YouTube AdFree, and setup.sh that runs everything
 tools/      wallpapers.sh — choose the wallpapers
 ```
 
@@ -66,8 +66,8 @@ turn **telnet ON** and **Block OS updates ON**. (This repo talks to the TV over 
 ```
 
 **3. Check what gets removed.** Open [`setup/declutter.sh`](setup/declutter.sh) and delete the line of
-anything you use from the two lists at the top. They include Pluto TV, Tubi, Sling and Alexa
-(uninstalled), and Live TV and LG's web browser (hidden).
+anything you use from the four lists at the top. They include Pluto TV, Tubi, Sling and Alexa
+(uninstalled), Live TV and LG's web browser (hidden), and support for USB webcams (switched off).
 
 **4. Run the setup** against the TV's IP. Point `GLASSHOUSE_DIR` at a clone of
 [Glasshouse](https://github.com/rorygallagher2024/glasshouse):
@@ -149,7 +149,7 @@ closes, and it goes away by itself after 10 seconds. The green dot marks the inp
 
 ## Background services
 
-`setup/quiet.sh` leaves the TV more memory for what is on screen. Each change goes through Glasshouse, which keeps it after a restart.
+The declutter also leaves the TV more memory for what is on screen by switching these off. Each change goes through Glasshouse, which keeps it after a restart. To keep one, delete its line in [`setup/declutter.sh`](setup/declutter.sh) first.
 
 | Off | What goes with it |
 |---|---|
@@ -160,7 +160,7 @@ closes, and it goes away by itself after 10 seconds. The green dot marks the inp
 | `camera` | Webcams plugged in over USB |
 | LG Channels, web browser, membership and Prime Video loaded ahead of time | They still open, a few seconds slower the first time |
 
-YouTube, Netflix, AirPlay, voice search and the LG account are left alone. Switch everything back with `TV_HOST=<ip> ./setup/quiet.sh undo`.
+YouTube, Netflix, AirPlay, voice search and the LG account are left alone. Switch everything back with `TV_HOST=<ip> ./setup/quiet.sh undo`. Without `undo`, the same script does only this part, for a TV you don't want to declutter.
 
 ---
 
