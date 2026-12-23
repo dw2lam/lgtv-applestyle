@@ -1,7 +1,7 @@
 'use strict';
 // Aerial: a photo wallpaper with the TV's apps and inputs one press away.
 // Runs as Glasshouse's custom launcher (window.Glasshouse); in a plain browser it shows an empty shelf.
-var PLACE = { name: 'San Francisco', lat: 37.77493, lon: -122.41942 };
+var PHOTOS = window.PHOTOS || [];
 // Already part of this launcher, so not worth a tile.
 var SKIP = ['com.aerial.home', 'com.gathin.tvhome', 'com.tvweb.home', 'com.webos.app.home',
   'com.webos.app.notificationcenter', 'com.webos.app.voice'];
@@ -16,7 +16,7 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { alwaysOn: true, nightDim: true, homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: false, saverInfo: true, clock: true, h24: false, weather: true, celsius: false };
+var prefs = { alwaysOn: true, nightDim: true, homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
   if (GH) GH.storage.set(key, value, function (err) { if (err) toast("Couldn't save that setting"); });
@@ -29,7 +29,11 @@ function loadPrefs() {
     var before = prefs.shuffle;
     Object.keys(prefs).forEach(function (k) { if (typeof all[k] === typeof prefs[k]) prefs[k] = all[k]; });
     if (prefs.shuffle !== before) reorder();
-    if (!loaded) { loaded = true; begin(all.shown); }
+    if (!PLACE && all.place && typeof all.place.lat === 'number') PLACE = all.place;
+    if (!loaded) {
+      loaded = true; begin(all.shown);
+      if (!all.welcomed) { toast('Press Home or Up for your apps', 9000); GH.storage.set('welcomed', true); }
+    }
     remember(); drawKeep(); drift(); applyWidgets(); schedule(); tick(); loadWeather();
     rows.forEach(function (r) { r.draw(); });
   });
@@ -46,6 +50,8 @@ var ICON = {
   hdmi: svg('<path d="M4 9h24a2 2 0 0 1 2 2v6.500a2 2 0 0 1-.7 1.500l-4.600 4a2 2 0 0 1-1.300.5H8.600a2 2 0 0 1-1.300-.5l-4.600-4a2 2 0 0 1-.7-1.500V11a2 2 0 0 1 2-2zm4.500 4.500v3h15v-3z" fill-rule="evenodd"/>'),
   pin: svg('<path d="M11 3h10a1.500 1.500 0 0 1 0 3h-.800l.800 8 4 4.300a1.600 1.600 0 0 1-1.200 2.700h-6.300v8a1.500 1.500 0 0 1-3 0v-8H8.200A1.600 1.600 0 0 1 7 18.300L11 14l.800-8H11a1.500 1.500 0 0 1 0-3z"/>'),
   gear: svg(teeth + '<path fill-rule="evenodd" d="M16 5.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm0 6.300a4.200 4.200 0 1 1 0 8.400 4.200 4.200 0 0 1 0-8.400z"/>'),
+  space: svg('<path d="M4 13h3.200v5.800h17.600V13H28v9H4z"/>'),
+  delete: svg('<path fill-rule="evenodd" d="M11 6h16a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H11a3 3 0 0 1-2.300-1L1.500 16l7.200-9A3 3 0 0 1 11 6zm3.700 4.600L12.600 12.700 15.900 16l-3.300 3.300 2.100 2.100 3.300-3.300 3.300 3.300 2.100-2.100L20.100 16l3.300-3.300-2.100-2.100-3.300 3.300z"/>'),
   updown: '<svg viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l6-6 6 6M3 18l6 6 6-6"/></svg>'
 };
 var CLOUD = '<path d="M9.500 24a6 6 0 0 1-.6-12 8 8 0 0 1 15.200 1.600A5.300 5.300 0 0 1 23.500 24z"/>';
@@ -82,6 +88,7 @@ function reorder() {
 // Never more than two photos in memory: the one on screen and the one fading in over it.
 function show(i, failures, since) {
   var mine = ++token, next = layers[1 - front], old = layers[front], img = next.firstChild;
+  if (!PHOTOS[i]) return;                     // an empty gallery: the plain gradient stays
   clearTimeout(settleTimer); clearTimeout(dropTimer);
   current = i; shownAt = since || Date.now();
   markCurrent(); schedule(); remember();
@@ -94,8 +101,7 @@ function show(i, failures, since) {
     settleTimer = setTimeout(function () {
       next.className = 'photo on';
       front = 1 - front;
-      root.classList.toggle('bright-l', !!PHOTOS[i].l);
-      root.classList.toggle('bright-r', !!PHOTOS[i].r);
+      applyTone(i);
       dropTimer = setTimeout(function () { old.className = 'photo'; old.firstChild.removeAttribute('src'); }, 1300);
     }, 250);
   };
@@ -111,13 +117,15 @@ function show(i, failures, since) {
 function paintVeil(layer, i) {
   var im = new Image();
   im.onload = function () {
+    if (!tones[i]) tones[i] = readTone(im);
     if (layer.shows !== i) return;
+    if (layer === layers[front]) applyTone(i);
     var W = 480, H = 330, pad = 24;                     // a quarter of the lifted wallpaper's 1920 x 1320
     var a = element('canvas'), b = element('canvas');
     a.width = b.width = W + pad * 2; a.height = b.height = H + pad * 2;
     var g = a.getContext('2d');
-    g.drawImage(im, 0, 0, W + pad * 2, 270 + pad);
-    g.save(); g.translate(0, (270 + pad) * 2); g.scale(1, -1); g.drawImage(im, 0, 0, W + pad * 2, 270 + pad); g.restore();
+    cover(g, im, W + pad * 2, 270 + pad);
+    g.save(); g.translate(0, (270 + pad) * 2); g.scale(1, -1); cover(g, im, W + pad * 2, 270 + pad); g.restore();
     var f = b.getContext('2d');
     f.filter = 'blur(11px)';
     f.drawImage(a, 0, 0);
@@ -136,10 +144,33 @@ function paintVeil(layer, i) {
       x.fillStyle = m; x.fillRect(0, 0, W, height);
     }
   };
+  im.onerror = function () { im.onerror = null; im.src = 'photos/' + PHOTOS[i].f; };      // no thumbnail
   im.src = 'thumbs/' + PHOTOS[i].f;
 }
+function cover(g, im, W, H) {
+  var k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = W / k, h = H / k;
+  g.drawImage(im, (im.naturalWidth - w) / 2, (im.naturalHeight - h) / 2, w, h, 0, 0, W, H);
+}
+// Dark text where the photo is bright behind it. Read from the photo itself, for both places the
+// clock and weather can be: at rest, where a scrim helps white text, and lifted, where nothing does.
+var tones = [];
+function readTone(im) {
+  var c = element('canvas'), g = c.getContext('2d'), W = c.width = 192, H = c.height = 108;
+  function bright(x, y, limit) {
+    var d = g.getImageData(x, y, 54, 17).data, n = 0;
+    for (var p = 0; p < d.length; p += 4) if (.2126 * d[p] + .7152 * d[p + 1] + .0722 * d[p + 2] > limit * 255) n++;
+    return n / (d.length / 4) > .75;
+  }
+  try {
+    cover(g, im, W, H);
+    return { 'bright-l': bright(9, 84, .76), 'bright-r': bright(129, 84, .76), 'lift-l': bright(9, 69, .62), 'lift-r': bright(129, 69, .62) };
+  } catch (e) { return {}; }                  // opened straight from disk, where pictures can't be read
+}
+function applyTone(i) {
+  ['bright-l', 'bright-r', 'lift-l', 'lift-r'].forEach(function (k) { root.classList.toggle(k, !!(tones[i] && tones[i][k])); });
+}
 function neighbour(d) { return order[(order.indexOf(current) + d + order.length) % order.length]; }
-function step(d) { show(neighbour(d)); }
+function step(d) { if (PHOTOS.length > 1) show(neighbour(d)); }
 // Counted from when the photo went up, so opening an app or restarting the TV doesn't start a long wait again.
 function due() {
   var every = Math.max(5, +prefs.interval || 14400) * 1000;
@@ -147,14 +178,14 @@ function due() {
 }
 function schedule() {
   clearTimeout(slideTimer);
-  if (!prefs.keep && !asleep && current >= 0) slideTimer = setTimeout(function () { step(1); }, Math.max(3000, due()));
+  if (!prefs.keep && !asleep && current >= 0 && PHOTOS.length > 1) slideTimer = setTimeout(function () { step(1); }, Math.max(3000, due()));
 }
 function restart() { shownAt = Date.now(); schedule(); remember(); }
 // Which photo is up and since when, kept across restarts. Not worth a write to the TV's flash on quick slideshows.
 var rememberTimer;
 function remember() {
   clearTimeout(rememberTimer);
-  if (GH && loaded && (prefs.keep || +prefs.interval >= 900)) rememberTimer = setTimeout(function () {
+  if (GH && loaded && current >= 0 && (prefs.keep || +prefs.interval >= 900)) rememberTimer = setTimeout(function () {
     GH.storage.set('shown', { photo: PHOTOS[current].f, at: shownAt });
   }, 1000);
 }
@@ -188,11 +219,11 @@ function drift() {
 }
 
 /* ---------- Clock ---------- */
-var clockTimer;
+var clockTimer, LOCALE = /^en/.test(navigator.language) ? navigator.language : 'en-US';
 function tick() {
   var now = new Date(), h = now.getHours(), m = ('0' + now.getMinutes()).slice(-2);
   $('time').textContent = (prefs.h24 ? ('0' + h).slice(-2) : (h % 12 || 12)) + ':' + m;
-  $('date').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  $('date').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', month: 'long', day: 'numeric' });
   // Drift a few pixels so nothing sits on the same pixels all day.
   var k = Math.floor(now.getTime() / 300000);
   root.style.setProperty('--dx', (k % 5 - 2) * 3 + 'px');
@@ -215,6 +246,48 @@ function applyWidgets() {
   root.classList.toggle('bare', !prefs.saverInfo);
   $('clock').hidden = document.querySelector('.scrim.left').hidden = !prefs.clock;
   drawWeather();
+}
+
+/* ---------- Where the weather is for ---------- */
+// The city chosen on the TV or typed on Glasshouse's dashboard. With none, the city the TV's time
+// zone is named after, so nothing has to look up where you are.
+var PLACE = null, locating = '', FAHRENHEIT = ['US', 'BS', 'BZ', 'KY', 'LR', 'PW', 'FM', 'MH', 'PR', 'GU', 'VI', 'AS', 'MP'];
+var ZONE = ''; try { ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+function zoneCity() { return /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//.test(ZONE) ? ZONE.split('/').pop().replace(/_/g, ' ') : ''; }
+function wantedCity() { return prefs.city.trim() || zoneCity(); }
+function placed() { return !!PLACE && !PLACE.none; }
+function metric() { return prefs.units === 'c' || (prefs.units === 'auto' && placed() && FAHRENHEIT.indexOf(PLACE.country) < 0); }
+function geocode(text, cb) {
+  var x = new XMLHttpRequest();
+  x.open('GET', 'https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=' + encodeURIComponent(text));
+  x.timeout = 10000;
+  x.onloadend = function () {
+    var d = null;
+    try { d = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status !== 200 || !d) return cb(true);
+    cb(null, (d.results || []).filter(function (r) { return typeof r.latitude === 'number' && typeof r.longitude === 'number'; }));
+  };
+  x.send();
+  return x;
+}
+function placeFrom(r, q) { return { q: q, name: r.name, lat: r.latitude, lon: r.longitude, country: r.country_code || '' }; }
+function setPlace(p) {
+  PLACE = p; report = null;
+  if (GH && placed()) GH.storage.set('place', p);
+  drawRows(); loadWeather();
+}
+function locate(want) {
+  if (locating === want) return;
+  locating = want;
+  geocode(want, function (err, found) {
+    if (locating !== want) return;
+    locating = '';
+    if (want !== wantedCity()) return loadWeather();
+    if (err) return void (wxTimer = setTimeout(loadWeather, 60000));
+    var near = !prefs.city.trim() && found.filter(function (r) { return r.timezone === ZONE; })[0];
+    if (!found.length && prefs.city.trim()) toast("Couldn't find " + want);
+    setPlace(near || found[0] ? placeFrom(near || found[0], want) : { q: want, none: true });
+  });
 }
 
 /* ---------- Weather (Open-Meteo, no key) ---------- */
@@ -244,7 +317,16 @@ function drawWeather() {
 }
 function loadWeather() {
   clearTimeout(wxTimer);
-  if (asleep || (!prefs.weather && panel !== 'forecast')) return drawWeather();
+  if (asleep || (GH && !loaded) || (!prefs.weather && panel !== 'forecast')) return drawWeather();
+  var want = wantedCity();
+  if (!PLACE || PLACE.q !== want || PLACE.none) {
+    report = null;
+    if (wxRequest) { var old = wxRequest; wxRequest = null; old.abort(); }
+    drawWeather();
+    if (panel === 'forecast') drawForecast();
+    if (want && !(PLACE && PLACE.none && PLACE.q === want)) locate(want);
+    return;
+  }
   if (report && Date.now() - report.at < 600000) {
     wxTimer = setTimeout(loadWeather, 600000);
     return drawWeather();
@@ -367,8 +449,9 @@ function showDays(on) {
   $('forecast').classList.toggle('days', on);
   $('fxSwitch').textContent = on ? 'Today' : '8-Day Forecast';
 }
+$('fxWhere').onclick = function () { openPlaces('forecast'); };
 $('fxSwitch').onclick = function () { showDays(!$('forecast').classList.contains('days')); };
-function degrees(c) { return Math.round(prefs.celsius ? c : c * 9 / 5 + 32) + '°'; }
+function degrees(c) { return Math.round(metric() ? c : c * 9 / 5 + 32) + '°'; }
 function hourLabel(iso, minutes) {              // '2026-12-22T21:00', already in the place's own time
   var h = +iso.slice(11, 13), m = iso.slice(13, 16);
   if (prefs.h24) return ('0' + h).slice(-2) + m;
@@ -377,7 +460,9 @@ function hourLabel(iso, minutes) {              // '2026-12-22T21:00', already i
 function rain(p) { return p >= 10 ? Math.round(p / 5) * 5 + '%' : ''; }
 function drawForecast() {
   var ok = report && report.full && Date.now() - report.at < 2 * 3600000;
-  $('fxBody').hidden = !ok; $('fxNone').hidden = !!ok;
+  $('fxBody').hidden = $('fxSwitch').hidden = !ok; $('fxNone').hidden = !!ok;
+  $('fxNone').textContent = placed() || locating ? "Weather isn't available right now." : 'Choose a location to see its weather.';
+  if (panel === 'forecast' && !ok && focused === $('fxSwitch')) focus($('fxWhere'));
   paintSky(ok ? report.code : 0, ok ? report.day : false);
   if (!ok) return;
   var d = report.full, c = d.current, H = d.hourly, D = d.daily;
@@ -387,7 +472,7 @@ function drawForecast() {
   $('fxRange').textContent = 'High ' + degrees(D.temperature_2m_max[0]) + '   Low ' + degrees(D.temperature_2m_min[0]);
   $('fxFacts').innerHTML = [
     ['Feels Like', degrees(c.apparent_temperature)], ['Humidity', Math.round(c.relative_humidity_2m) + '%'],
-    ['Wind', prefs.celsius ? Math.round(c.wind_speed_10m) + ' km/h' : Math.round(c.wind_speed_10m / 1.609) + ' mph'],
+    ['Wind', metric() ? Math.round(c.wind_speed_10m) + ' km/h' : Math.round(c.wind_speed_10m / 1.609) + ' mph'],
     report.day ? ['Sunset', hourLabel(D.sunset[0], true)] : ['Sunrise', hourLabel(c.time < D.sunrise[0] ? D.sunrise[0] : D.sunrise[1], true)]
   ].map(function (f) { return '<div class="fact"><small>' + f[0] + '</small>' + f[1] + '</div>'; }).join('');
 
@@ -403,7 +488,7 @@ function drawForecast() {
   var lo = Math.min.apply(null, D.temperature_2m_min), hi = Math.max.apply(null, D.temperature_2m_max), span = Math.max(1, hi - lo);
   $('fxDays').innerHTML = D.time.map(function (day, i) {
     var p = day.split('-'), a = D.temperature_2m_min[i], b = D.temperature_2m_max[i];
-    var name = i ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'long' }) : 'Today';
+    var name = i ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString(LOCALE, { weekday: 'long' }) : 'Today';
     return '<div class="day"><b>' + name + '</b>' + SKY[skyFor(D.weather_code[i], true)] + '<em>' + rain(D.precipitation_probability_max[i]) + '</em><span>' + degrees(a) +
       '</span><div class="bar"><i style="left:' + (a - lo) / span * 100 + '%;right:' + (hi - b) / span * 100 + '%"></i></div><b class="high">' + degrees(b) + '</b></div>';
   }).join('');
@@ -447,11 +532,58 @@ function appTile(a) {
   b.key = 'app ' + a.id;
   return b;
 }
+// What is plugged into each HDMI port. Glasshouse knows the devices that speak HDMI-CEC; the TV also
+// hears the name many others send with their picture (consoles, computers), and says when a plug moves.
+var plugs = {}, plugWatch = null, plugTimer;
+function sourceName(d) {
+  function clean(v) { return typeof v === 'string' ? v.replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim() : ''; }
+  var name = clean(d.spdProductDescription), maker = clean(d.spdVendorName), type = clean(d.spdSourceDeviceInfo), m;
+  if (/^(unknown|none|null|n\/a|hdmi.*)$/i.test(name)) name = '';
+  if (/^(unknown|none|null|n\/a)$/i.test(maker)) maker = '';
+  var computer = /^PC/i.test(type);
+  if ((m = /^(?:PS|PlayStation) ?([345])\b(.*)$/i.exec(name))) return 'PlayStation ' + m[1] + m[2];
+  if (/^mac ?book/i.test(name)) return name.replace(/^mac ?book/i, 'MacBook');
+  if (/^apple/i.test(maker) && computer && !/mac/i.test(name)) return 'Mac';
+  if (computer && (!name || /gfx|graphics|radeon|geforce/i.test(name))) return 'PC';      // the graphics chip's name
+  if (name) return name;
+  return maker || { 'GAME': 'Game Console', 'BLU-RAY DISC': 'Blu-ray Player' }[type.toUpperCase()] || '';
+}
+function watchPlugs() {
+  if (!window.PalmServiceBridge) return;
+  plugWatch = new PalmServiceBridge();
+  plugWatch.onservicecallback = function (msg) {
+    var m; try { m = JSON.parse(msg); } catch (e) { return; }
+    if (m.returnValue === false) return void setTimeout(watchPlugs, 60000);
+    if (!Array.isArray(m.devices)) return;
+    var now = {};
+    m.devices.forEach(function (d) {
+      var port = /^HDMI_(\d)$/.exec(d.id);
+      if (port) now[port[1]] = { name: d.hdmiPlugIn === false ? '' : sourceName(d), empty: d.hdmiPlugIn === false };
+    });
+    if (JSON.stringify(now) === JSON.stringify(plugs)) return;
+    plugs = now;
+    if (catalogue) drawCatalogue(catalogue);
+    clearTimeout(plugTimer);
+    plugTimer = setTimeout(loadCatalogue, 3000);          // a CEC device introduces itself a moment later
+  };
+  plugWatch.call('luna://com.webos.service.eim/getAllInputStatus', JSON.stringify({ subscribe: true }));
+}
+// A name from CEC, or one the owner gave, comes first. The port is added only to tell twins apart.
+function nameInputs(list) {
+  var named = list.map(function (d) {
+    var p = d.port && plugs[d.port], plain = /^HDMI ?\d$/i.test(d.title);
+    return { id: d.id, port: d.port, title: plain && p && p.name || d.title, empty: !!d.port && (p ? p.empty : !!d.unused) };
+  });
+  named.forEach(function (d) {
+    d.label = d.port && named.some(function (o) { return o !== d && o.title === d.title; }) ? d.title + ' (HDMI ' + d.port + ')' : d.title;
+  });
+  return named;
+}
 function inputPill(d) {
-  var b = element('button', 'input');
+  var b = element('button', d.empty ? 'input empty' : 'input');
   b.innerHTML = d.port ? ICON.hdmi : ICON.screen;
-  b.appendChild(document.createTextNode(d.title));
-  b.onclick = function () { launch('input', d.id, d.title); };
+  b.appendChild(document.createTextNode(d.label));
+  b.onclick = function () { launch('input', d.id, d.label); };
   b.key = 'input ' + d.id;
   return b;
 }
@@ -460,29 +592,33 @@ function fill(track, list) {
   list.forEach(function (b) { track.appendChild(b); });
   return list;
 }
+var catalogue = null;
 function loadCatalogue() {
   clearTimeout(loadTimer);
   if (!GH) return;
   GH.catalogue(function (err, cat) {
     if (err) return void (loadTimer = setTimeout(loadCatalogue, 2000));   // Glasshouse may still be starting
-    var a = cat.apps.filter(function (x) {
-      return !x.hidden && SKIP.indexOf(x.id) < 0 && x.title !== 'Local Gallery' && !/^com\.webos\.app\.(hdmi\d|livetv)/.test(x.id);
-    });
-    var streaming = FIRST.map(function (id) { return a.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
-    var airplay = a.filter(function (x) { return x.id === AIRPLAY; });
-    a = airplay.concat(WEATHER, streaming, a.filter(function (x) { return streaming.indexOf(x) < 0 && x.id !== AIRPLAY; }));
-    a = a.filter(function (x) { return !x.folder; }).concat(a.filter(function (x) { return x.folder; }));
-    var i = cat.inputs.filter(function (x) { return !x.hidden && !x.tuner && x.id !== AIRPLAY; });
-    var now = JSON.stringify([a, i]);
-    if (now === seen) return;
-    seen = now;
-    var key = focused && focused.key;
-    apps = fill($('apps'), a.map(appTile));
-    inputs = fill($('inputs'), i.map(inputPill));
-    if (panel === 'launcher' && (!focused || key)) {
-      focus(apps.concat(inputs).filter(function (b) { return b.key === key; })[0] || apps[0] || $('toPhotos'));
-    }
+    catalogue = cat; drawCatalogue(cat);
   });
+}
+function drawCatalogue(cat) {
+  var a = cat.apps.filter(function (x) {
+    return !x.hidden && SKIP.indexOf(x.id) < 0 && !/^com\.webos\.app\.(hdmi\d|livetv)/.test(x.id);
+  });
+  var streaming = FIRST.map(function (id) { return a.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+  var airplay = a.filter(function (x) { return x.id === AIRPLAY; });
+  a = airplay.concat(WEATHER, streaming, a.filter(function (x) { return streaming.indexOf(x) < 0 && x.id !== AIRPLAY; }));
+  a = a.filter(function (x) { return !x.folder; }).concat(a.filter(function (x) { return x.folder; }));
+  var i = nameInputs(cat.inputs.filter(function (x) { return !x.hidden && !x.tuner && x.id !== AIRPLAY; }));
+  var now = JSON.stringify([a, i]);
+  if (now === seen) return;
+  seen = now;
+  var key = focused && focused.key;
+  apps = fill($('apps'), a.map(appTile));
+  inputs = fill($('inputs'), i.map(inputPill));
+  if (panel === 'launcher' && (!focused || key)) {
+    focus(apps.concat(inputs).filter(function (b) { return b.key === key; })[0] || apps[0] || $('toPhotos'));
+  }
 }
 function launch(kind, id, title) {
   if (!GH) return;
@@ -511,46 +647,48 @@ function buildThumbs() {
 }
 function markCurrent() {
   (thumbs || []).forEach(function (t, i) { t.classList.toggle('current', i === current); });
-  $('count').textContent = (current + 1) + ' of ' + PHOTOS.length;
+  $('count').textContent = PHOTOS.length ? (current + 1) + ' of ' + PHOTOS.length : '';
 }
 
 /* ---------- Settings ---------- */
 var INTERVALS = [['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'], ['300', '5 minutes'], ['900', '15 minutes'],
   ['1800', '30 minutes'], ['3600', '1 hour'], ['14400', '4 hours'], ['28800', '8 hours'], ['43200', '12 hours'], ['86400', '1 day'], ['604800', '1 week']];
+var CHOICES = { interval: INTERVALS, units: [['auto', 'Automatic'], ['f', 'Fahrenheit'], ['c', 'Celsius']] };
 var FORM = [
   ['Home', [['homeOpensApps', 'Home Button Opens Apps'], ['downOpensInputs', 'Down Button Opens Inputs'],
     ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On'], ['nightDim', 'Dim at Night', dim], ['tv', 'TV Settings', openTvSettings]]],
   ['Photos', [['keep', 'Keep This Photo', keepChanged], ['interval', 'Change Photo Every', restart], ['shuffle', 'Shuffle', reorder],
     ['shift', 'Shift to Prevent Burn-In', drift]]],
   ['Clock and Weather', [['saverInfo', 'Show on Screen Saver', applyWidgets], ['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
-    ['weather', 'Show Weather', loadWeather], ['celsius', 'Celsius', drawWeather]]]
+    ['weather', 'Show Weather', loadWeather], ['city', 'Weather Location', function () { openPlaces('settings'); }], ['units', 'Temperature', drawWeather]]]
 ];
 var rows = [];
-function intervalIndex() {
-  for (var i = 0; i < INTERVALS.length; i++) if (INTERVALS[i][0] === prefs.interval) return i;
-  return 7;
+function choice(key) {
+  for (var i = 0; i < CHOICES[key].length; i++) if (CHOICES[key][i][0] === prefs[key]) return i;
+  return key === 'interval' ? 7 : 0;
 }
 FORM.forEach(function (g) {
   var group = element('div', 'group');
   g[1].forEach(function (r) {
-    var key = r[0], b = element('button', 'row'), end = element('div', key === 'interval' || key === 'tv' ? 'value' : 'switch');
+    var key = r[0], link = key === 'tv' || key === 'city', b = element('button', 'row'), end = element('div', CHOICES[key] || link ? 'value' : 'switch');
     b.appendChild(element('span', '', r[1])); b.appendChild(end);
     b.draw = function () {
       if (key === 'interval' || key === 'shuffle') b.classList.toggle('idle', prefs.keep);
       if (key === 'tv') return;
-      if (key === 'interval') { end.innerHTML = INTERVALS[intervalIndex()][1] + ICON.updown; return; }
+      if (key === 'city') { end.textContent = placed() ? PLACE.name : 'Not Set'; return; }
+      if (CHOICES[key]) { end.innerHTML = CHOICES[key][choice(key)][1] + ICON.updown; return; }
       var on = key === 'powerOn' ? powerOn : prefs[key];
       end.classList.toggle('on', on);
       b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on);
     };
     b.change = function (d) {
       if (key === 'powerOn') return setPowerOn(!powerOn);
-      if (key === 'interval') setPref(key, INTERVALS[(intervalIndex() + d + INTERVALS.length) % INTERVALS.length][0]);
-      else if (key !== 'tv') setPref(key, !prefs[key]);
+      if (CHOICES[key]) setPref(key, CHOICES[key][(choice(key) + d + CHOICES[key].length) % CHOICES[key].length][0]);
+      else if (!link) setPref(key, !prefs[key]);
       b.draw();
       if (r[2]) r[2]();
     };
-    b.adjustable = key === 'interval';
+    b.adjustable = !!CHOICES[key]; b.key = key;
     b.onclick = function () { b.change(1); };
     b.draw();
     group.appendChild(b); rows.push(b);
@@ -595,8 +733,66 @@ function openTvSettings() {
 }
 var bridge;       // kept, or its reply is lost
 
+/* ---------- Choosing the weather's location ---------- */
+// Letters on screen rather than the TV's own keyboard, which would cover the results.
+var typed = '', keyRows = [], found = [], placesFrom = '', searchTimer, search;
+'abcdefghijklmnopqrstuvwxyz'.split('').concat('Space', 'Delete').forEach(function (k, i) {
+  var b = element('button', 'key', k.length > 1 ? '' : k.toUpperCase());
+  if (k.length > 1) { b.innerHTML = ICON[k.toLowerCase()]; b.setAttribute('aria-label', k); }
+  b.onclick = function () { type(k); };
+  if (i % 7 === 0) keyRows.push([]);
+  keyRows[keyRows.length - 1].push(b);
+  $('keys').appendChild(b);
+});
+function openPlaces(from) { placesFrom = from; typed = ''; open('places', keyRows[0][0]); lookUp(); }
+function type(k) {
+  if (k === 'Delete') typed = typed.slice(0, -1);
+  else if (typed.length < 40) typed += k === 'Space' ? (typed && !/ $/.test(typed) ? ' ' : '') : k;
+  lookUp();
+}
+function lookUp() {
+  var text = typed.trim();
+  $('query').textContent = typed.replace(/(^| )[a-z]/g, function (c) { return c.toUpperCase(); }) || 'City or town';
+  $('query').classList.toggle('empty', !typed);
+  clearTimeout(searchTimer);
+  if (search) { search.onloadend = null; search.abort(); search = null; }
+  if (text.length < 2) return list(zoneCity() ? [['Automatic', zoneCity(), function () { choose('', null); }]] : []);
+  searchTimer = setTimeout(function () {
+    search = geocode(text, function (err, results) {
+      search = null;
+      if (err) return list([], "Couldn't search. Is the TV online?");
+      list(results.slice(0, 5).map(function (r) {
+        var area = r.admin1 && r.admin1 !== r.name ? r.admin1 : '';
+        return [r.name, [area, r.country || r.country_code].filter(Boolean).join(', '), function () {
+          var q = [r.name, area, r.country_code].filter(Boolean).join(', ').slice(0, 80);
+          choose(q, placeFrom(r, q));
+        }];
+      }), 'No matches');
+    });
+  }, 350);
+}
+function list(items, none) {
+  var had = found.indexOf(focused);
+  $('found').innerHTML = '';
+  found = items.map(function (it) {
+    var b = element('button', 'row');
+    b.appendChild(element('span', '', it[0])); b.appendChild(element('div', 'value', it[1]));
+    b.onclick = it[2];
+    $('found').appendChild(b);
+    return b;
+  });
+  $('noPlace').textContent = items.length ? '' : none || '';
+  if (panel === 'places' && had >= 0) focus(found[Math.min(had, found.length - 1)] || keyRows[0][0]);
+}
+function choose(city, place) {
+  setPref('city', city);
+  if (place) setPlace(place); else { PLACE = null; loadWeather(); drawRows(); }
+  back();
+  toast('Weather for ' + (place ? place.name : zoneCity()));
+}
+
 /* ---------- Focus and panels ---------- */
-var PANELS = ['launcher', 'browser', 'settings', 'forecast'];
+var PANELS = ['launcher', 'browser', 'settings', 'forecast', 'places'];
 var panel = '', focused = null, idleTimer, toastTimer;
 function focus(el, still) {
   if (focused) focused.classList.remove('focus');
@@ -615,15 +811,17 @@ function focus(el, still) {
   track.style.transform = 'translateX(' + -Math.max(0, Math.min(total - view, x)) + 'px)';
 }
 function open(name, target) {
+  if (name === 'browser' && !PHOTOS.length) return toast('No photos yet. Add some with tools/wallpapers.sh', 6000);
   if (panel === 'forecast' && name !== 'forecast') setTimeout(function () { if (panel !== 'forecast') clearSky(); }, 500);
   panel = name;
+  if (name) $('toast').classList.remove('shown');
   if (name === 'browser') buildThumbs();
   if (name === 'settings') loadPowerOn();
   if (name === 'forecast') { showDays(false); drawForecast(); loadWeather(); }
   PANELS.forEach(function (p) { $(p).classList.toggle('shown', p === name); });
   root.classList.toggle('open', !!name);
   root.classList.toggle('lifted', name === 'launcher' || name === 'browser');
-  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : name === 'settings' ? rows[0] : name === 'forecast' ? $('fxSwitch') : null));
+  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : name === 'settings' ? rows[0] : name === 'forecast' ? ($('fxSwitch').hidden ? $('fxWhere') : $('fxSwitch')) : null));
   touch();
 }
 // Down from the wallpaper: straight to the inputs.
@@ -639,14 +837,16 @@ function touch() {
 function back() {
   if (panel === 'browser') open('launcher', $('toPhotos'));
   else if (panel === 'settings') open('launcher', $('toSettings'));
+  else if (panel === 'places' && placesFrom === 'forecast') open('forecast', $('fxWhere'));
+  else if (panel === 'places') open('settings', rows.filter(function (b) { return b.key === 'city'; })[0]);
   else if (panel === 'forecast') open('launcher', apps.filter(function (b) { return b.key === 'app weather'; })[0]);
   else open('');
 }
-function toast(text) {
+function toast(text, ms) {
   $('toast').textContent = text;
   $('toast').classList.add('shown');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { $('toast').classList.remove('shown'); }, 2600);
+  toastTimer = setTimeout(function () { $('toast').classList.remove('shown'); }, ms || 2600);
 }
 $('toPhotos').innerHTML = ICON.photos;
 $('toSettings').innerHTML = ICON.gear;
@@ -659,13 +859,15 @@ $('keep').onclick = function () { setKeep(!prefs.keep); };
 function grid() {
   if (panel === 'launcher') return [apps, inputs.concat($('toPhotos'), $('toSettings'))].filter(function (r) { return r.length; });
   if (panel === 'browser') return [[$('keep')], thumbs];
+  if (panel === 'forecast') return [[$('fxSwitch'), $('fxWhere')].filter(function (b) { return !b.hidden; })];
+  if (panel === 'places') return keyRows.concat(found.map(function (b) { return [b]; }));
   return rows.map(function (r) { return [r]; });
 }
 function vertical(d) {
   if (panel === 'forecast') { if (d > 0) back(); return; }
   var g = grid(), y = 0;
   g.forEach(function (r, i) { if (r.indexOf(focused) >= 0) y = i; });
-  if (d > 0 && y === g.length - 1) { if (panel !== 'settings') open(''); return; }
+  if (d > 0 && y === g.length - 1) { if (panel !== 'settings' && panel !== 'places') open(''); return; }
   var row = g[y + d];
   if (!row) return;
   if (panel === 'browser' && row === thumbs) return focus(thumbs[current]);
@@ -678,7 +880,6 @@ function vertical(d) {
   focus(best);
 }
 function horizontal(d) {
-  if (panel === 'forecast') return;
   if (focused && focused.adjustable) return focused.change(d);
   grid().forEach(function (r) {
     var i = r.indexOf(focused);
@@ -689,6 +890,11 @@ function horizontal(d) {
 var KEYS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'ok', 461: 'back', 27: 'back',
   415: 'play', 19: 'pause', 413: 'pause', 10252: 'toggle' };
 document.addEventListener('keydown', function (e) {
+  // A keyboard plugged into the TV can type the city.
+  if (panel === 'places' && (/^[a-z ]$/i.test(e.key) || e.keyCode === 8)) {
+    e.preventDefault(); touch();
+    return type(e.keyCode === 8 ? 'Delete' : e.key === ' ' ? 'Space' : e.key.toLowerCase());
+  }
   var k = KEYS[e.keyCode];
   if (!k) return;
   e.preventDefault();
@@ -788,4 +994,4 @@ function standby() {
 /* ---------- Start ---------- */
 reorder(); drawKeep(); applyWidgets();
 setTimeout(begin, 2500);          // if the saved settings are slow to arrive
-clockLoop(); loadWeather(); loadPrefs(); loadCatalogue(); watchScreenSaver();
+clockLoop(); loadWeather(); loadPrefs(); loadCatalogue(); watchPlugs(); watchScreenSaver();

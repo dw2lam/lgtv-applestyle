@@ -7,7 +7,7 @@ post() { bin/tvsh "curl -s -X POST -H 'Content-Type: application/json' -d '$2' h
 step() { echo "$1"; }
 
 step "1/4 Uploading the launcher"
-./ship.sh >/dev/null || { echo "Upload failed. Is Glasshouse running on $TV_HOST?"; exit 1; }
+./ship.sh >/dev/null || exit 1
 step "2/4 Making it the Home screen"
 post /api/home/launcher '{"choose":"own"}' | grep -q '"ok":true' || { echo "Glasshouse refused it."; exit 1; }
 step "3/4 Starting on it at power-on"

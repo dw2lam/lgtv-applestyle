@@ -38,7 +38,7 @@
     <div class="strip"><div class="track" id="photos"></div></div>
   </section>
 
-  <section id="settings" class="panel" aria-label="Settings"><h1>Settings</h1><div id="view"><div id="form"></div></div></section>
+  <section id="settings" class="panel side" aria-label="Settings"><h1>Settings</h1><div id="view"><div id="form"></div></div></section>
 
   <section id="forecast" class="panel" aria-label="Weather">
     <div id="sky"></div>
@@ -46,9 +46,13 @@
       <h2 id="fxPlace"></h2><div id="fxTemp"></div><div id="fxText"></div><div id="fxRange"></div>
       <div id="fxToday"><div class="card" id="fxHours"></div><div id="fxFacts"></div></div>
       <div class="card" id="fxDays"></div>
-      <button id="fxSwitch" class="input"></button>
     </div>
-    <p id="fxNone">Weather isn't available right now.</p>
+    <p id="fxNone"></p>
+    <div id="fxButtons"><button id="fxSwitch" class="input"></button><button id="fxWhere" class="input">Change Location</button></div>
+  </section>
+
+  <section id="places" class="panel side" aria-label="Weather location">
+    <h1>Weather Location</h1><div id="query"></div><div id="keys"></div><div id="found" class="group"></div><p id="noPlace"></p>
   </section>
 
   <div id="toast" class="panel"></div>

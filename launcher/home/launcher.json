@@ -4,7 +4,7 @@
       "key": "alwaysOn",
       "type": "toggle",
       "label": "Always On",
-      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: LG's screen saver and automatic power-off.",
+      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: the TV's own screen saver and automatic power-off come back.",
       "default": true
     },
     {
@@ -102,7 +102,7 @@
       "type": "toggle",
       "label": "Shift to prevent burn-in",
       "help": "Every two minutes the photo glides a few pixels, slightly enlarged.",
-      "default": false
+      "default": true
     },
     {
       "key": "saverInfo",
@@ -130,10 +130,33 @@
       "default": true
     },
     {
-      "key": "celsius",
-      "type": "toggle",
-      "label": "Celsius",
-      "default": false
+      "key": "city",
+      "type": "text",
+      "label": "Weather location",
+      "help": "A city, such as Lisbon or Portland, Maine. You can also search for it on the TV. Empty: the main city of the TV's time zone.",
+      "placeholder": "Automatic",
+      "maxLength": 80,
+      "default": ""
+    },
+    {
+      "key": "units",
+      "type": "select",
+      "label": "Temperature",
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "f",
+          "label": "Fahrenheit"
+        },
+        {
+          "value": "c",
+          "label": "Celsius"
+        }
+      ]
     }
   ]
 }

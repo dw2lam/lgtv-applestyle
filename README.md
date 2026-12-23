@@ -2,34 +2,34 @@
 
 Turn a rooted LG webOS TV into a calm, **Apple‑TV‑style home**: a full‑screen photo
 wallpaper with the clock and weather, and the TV's apps and inputs one button away.
-Plus a one‑command declutter that strips LG's ads, telemetry, junk apps and screensaver,
+Plus a one‑command declutter that strips LG's ads, telemetry and promotional apps,
 and installs an ad‑free YouTube.
 
-No wallpapers are bundled — you point the launcher at **any** source you like
-(see [Wallpapers](#wallpapers)). The repo ships a handful of open sample photos so it
-looks right the moment it's installed.
+It comes with eight sample landscapes, so it looks right the moment it's installed.
+Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 
 > Works on the LG TVs that [can be rooted](https://cani.rootmy.tv) — tested on webOS 10.3.1
-> and 11.2.0. Everything here is reversible.
+> and 11.2.0. See [Undo](#undo) to go back.
+> Not affiliated with LG or Apple.
 
 ---
 
 ## Features
 
 **The launcher ("Aerial")**
-- **Wallpaper first.** A single photo fills the screen with the clock and weather over it — nothing else.
-- **Apple‑TV reveal.** Press **Home / Up** for your apps, **Down** for the HDMI inputs, **Left / Right** to change the photo. The wallpaper slides up out of the way and back.
-- **Pluggable wallpapers.** Fetch an open gallery, drop in your own folder, or point it at any URL — one command, no code (see [Wallpapers](#wallpapers)).
-- **Always On.** Replaces LG's screensaver and automatic power‑off: when nobody's using the TV it just shows the wallpaper. (Toggle in Settings.)
-- **Starts on the wallpaper at power‑on**, not LG's home.
-- **Dim at night** (9pm–7am, after 5 min idle), **shuffle**, **burn‑in shift**, **keep this photo**, 12/24‑hour clock, °C/°F, show/hide clock & weather — all in an on‑screen Settings panel.
-- Weather with an hourly + multi‑day forecast. Lightweight: never holds more than two photos in memory.
+- **Wallpaper first.** One photo fills the screen, with the clock and weather over it.
+- **Apps on demand.** Press **Home** or **Up** for your apps and inputs. The wallpaper slides up and melts into a blur behind them.
+- **Inputs named after what's plugged in.** A console or computer shows up as "PlayStation 5" or "MacBook Pro" when it tells the TV its name (see [Inputs](#inputs)).
+- **Weather for your city.** Search for it on the TV. The Weather page has a moving sky, the next hours and an 8‑day forecast.
+- **Always On.** When nobody is using the TV it shows the wallpaper, in place of LG's screen saver and automatic power‑off.
+- **Readable on any photo.** Text turns dark by itself where a photo is bright.
+- **Dims at night** (9 PM to 7 AM, after 5 minutes without a button press), keeps one photo or changes it every 10 seconds to 1 week, and shifts the picture to prevent burn‑in.
+- **Light.** Plain HTML, CSS and JavaScript with no build step, and never more than two full‑size photos in memory.
 
 **The setup kit**
-- **Declutter** via [Glasshouse](https://github.com/rorygallagher2024/glasshouse): uninstalls LG games / promo / ad‑channel apps, turns off LG ads + telemetry + every tracking consent (apps keep working), and auto‑removes future LG‑pushed promo apps.
-- **Kills the LG screensaver** natively (`general/screenSaverEnabled=off`) and **stops app auto‑updates** (`appUpdateMode=manual`).
-- **Ad‑free YouTube** — installs [YouTube AdFree](https://github.com/webosbrew/youtube-webos) (ad‑block + SponsorBlock built in).
-- One orchestrator (`setup/setup.sh`) runs the whole thing against an already‑rooted TV.
+- **Declutter** through [Glasshouse](https://github.com/rorygallagher2024/glasshouse): uninstalls LG's games, promotions and ad channels, turns off ads, telemetry and tracking consents, and removes promotional apps LG pushes later.
+- **Ad‑free YouTube**: installs [YouTube AdFree](https://github.com/webosbrew/youtube-webos), with SponsorBlock, and stops apps updating themselves so it stays installed.
+- One script, `setup/setup.sh`, runs all of it on an already rooted TV.
 
 ---
 
@@ -43,8 +43,8 @@ This repo is that web app (the launcher) plus the scripts that drive the API.
 
 ```
 launcher/   the Aerial home screen (web app served by Glasshouse as the "own" home)
-setup/      declutter + screensaver + YouTube AdFree, and setup.sh that runs them
-tools/      wallpapers.sh — set the gallery from any source
+setup/      declutter + YouTube AdFree, and setup.sh that runs everything
+tools/      wallpapers.sh — choose the wallpapers
 ```
 
 ---
@@ -55,20 +55,26 @@ tools/      wallpapers.sh — set the gallery from any source
 [manifestbro](https://github.com/slatinsky/manifestbro) and, in the Homebrew Channel app,
 turn **telnet ON** and **Block OS updates ON**. (This repo talks to the TV over root telnet.)
 
-**2. Pick your wallpapers.**
+**2. Pick your wallpapers**, or skip this and keep the samples.
 ```bash
-./tools/wallpapers.sh --samples        # open sample photos (default)
-# or --folder ~/Pictures/tv  |  --fetch <url>   — see Wallpapers below
+./tools/wallpapers.sh --folder ~/Pictures/tv
 ```
 
-**3. Run the setup** against the TV's IP. Point `GLASSHOUSE_DIR` at a clone of
+**3. Check what gets removed.** Open [`setup/declutter.sh`](setup/declutter.sh) and delete the line of
+anything you use from the two lists at the top. They include Pluto TV, Tubi, Sling and Alexa
+(uninstalled), and Live TV and LG's web browser (hidden).
+
+**4. Run the setup** against the TV's IP. Point `GLASSHOUSE_DIR` at a clone of
 [Glasshouse](https://github.com/rorygallagher2024/glasshouse):
 ```bash
 git clone https://github.com/rorygallagher2024/glasshouse ~/glasshouse
 TV_HOST=192.168.1.50 GLASSHOUSE_DIR=~/glasshouse ./setup/setup.sh
 ```
-That installs Glasshouse, declutters, kills the screensaver, installs YouTube AdFree, and
-deploys the launcher. Reboot once to confirm the power‑on behaviour.
+That installs Glasshouse, declutters, installs YouTube AdFree and puts the launcher on the TV.
+Restart the TV once to check that it starts on the wallpaper.
+
+You need a Mac on the same network as the TV, with `python3` (`xcode-select --install`). If macOS asks
+whether python3 may accept incoming connections, allow it: the TV downloads its files from your Mac.
 
 Already set up and just changing wallpapers or the launcher? Skip to:
 ```bash
@@ -80,31 +86,72 @@ cd launcher && TV_HOST=192.168.1.50 ./ship.sh        # push just the files after
 
 ## Wallpapers
 
-`tools/wallpapers.sh` resizes to 1920px, builds thumbnails, and regenerates
-`launcher/home/photos.js`. Then deploy with `launcher/ship.sh`. (Runs on macOS — uses `sips`.)
+`tools/wallpapers.sh` runs on a Mac with nothing to install. It fits each photo to 1920×1080
+(filled and centred), turns phone photos the right way up and makes the thumbnails. Your own files are
+only read, and if something goes wrong the current wallpapers stay as they are.
 
 | Command | What it does |
 |---|---|
-| `./tools/wallpapers.sh --samples [N]` | Fetch N (default 8) open, scenic photos from [picsum.photos](https://picsum.photos). The "gallery it can fetch." |
-| `./tools/wallpapers.sh --folder <dir>` | Use your own photos from a folder (jpg/png/webp/heic). |
-| `./tools/wallpapers.sh --fetch <url>` | Pull every image URL found at `<url>` — a JSON array, a plain text list, or any web page. |
-| `./tools/wallpapers.sh --clear` | Empty the gallery. |
+| `./tools/wallpapers.sh --folder <dir>` | Use the photos in a folder (JPEG, PNG, WebP, HEIC, TIFF), replacing the current ones |
+| `./tools/wallpapers.sh --add <dir or file>` | Add photos to the current ones |
+| `./tools/wallpapers.sh --fetch <url>` | Use every picture listed at a web address: a JSON or text list, or a web page. Pictures under 1280 pixels wide are skipped |
+| `./tools/wallpapers.sh --samples [N]` | Go back to the samples (8, or up to 12) |
+| `./tools/wallpapers.sh --refresh` | Rebuild the list after you delete files from `launcher/home/photos/` |
+| `./tools/wallpapers.sh --clear` | No photos: a plain gradient |
 
-You can also just add files to `launcher/home/photos/` and re‑run `--folder` on it.
+Then send them to the TV: `cd launcher && TV_HOST=192.168.1.50 ./ship.sh`. About 100 photos fit
+(Glasshouse takes launchers up to 50 MB).
+
+---
+
+## Weather location
+
+Out of the box the launcher uses the main city of the TV's time zone. To change it:
+
+- **On the TV:** Settings → **Weather Location**, or **Change Location** on the Weather page. Type the first few letters and pick your town.
+- **On your phone or computer:** in the Glasshouse dashboard (`http://<tv-ip>:8080`), on the Home tab, type it into **Weather location**, for example `Portland, Maine`.
+
+Temperatures follow the location, Fahrenheit or Celsius, unless you choose one in Settings. Weather and
+city search come from [Open‑Meteo](https://open-meteo.com), which needs no account or key. It
+receives the city you type and its coordinates.
+
+---
+
+## Inputs
+
+Each input button shows the best name the TV has for that port:
+
+1. The name you gave it in the Glasshouse dashboard.
+2. The name the device sends over HDMI‑CEC. On a PlayStation 5 that is **Settings → System → HDMI → Enable HDMI Device Link**.
+3. The name many consoles and computers send along with their picture.
+4. `HDMI 1`, `HDMI 2` and so on, if the device sends no name.
+
+The buttons update when you plug something in. Ports with nothing plugged in are dimmed.
 
 ---
 
 ## Remote controls
 
-| Button | On the wallpaper |
-|---|---|
-| **Home** / **Up** | Open / close the apps |
-| **Down** | HDMI inputs |
-| **Left / Right** | Previous / next photo |
-| **OK** on a photo | "Keep this photo" |
-| **Back** | Back to the wallpaper |
+| Button | On the wallpaper | With the apps open |
+|---|---|---|
+| **Home** | Opens the apps | Closes them |
+| **Up** or **OK** | Opens the apps | Moves up; opens the selected app |
+| **Down** | Opens the inputs | Moves down, then closes |
+| **Left / Right** | Previous or next photo | Moves along the row |
+| **Pause / Play** | Keeps this photo; lets photos change again | The same |
+| **Back** | | Goes back |
 
-(Home/Down behaviour is configurable in the launcher's Settings.)
+You can change what Home and Down do in Settings, the gear button beside the inputs.
+
+---
+
+## Always On and OLED TVs
+
+Always On is on by default, so **the TV won't switch itself off**. Use the remote's power button, or turn
+Always On off in Settings to bring back LG's screen saver and automatic power‑off.
+
+On an OLED TV, leave **Shift to Prevent Burn‑In** on (the default) and let the photos change. For less risk,
+also turn off **Show on Screen Saver** so that the clock and weather only appear with the apps, or turn Always On off.
 
 ---
 
@@ -120,8 +167,9 @@ remote button inside YouTube for its ad‑block / SponsorBlock settings.
 
 ## Undo
 
-- **Screensaver back on:** set `general/screenSaverEnabled=on` via `luna-send` (or LG Settings).
-- **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart to remove Always On.
+- **LG's screen saver and automatic power‑off:** turn off Always On in the launcher's Settings. They come back within 15 seconds.
+- **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; turn Always On off first, then delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart.
+- **Removed apps:** reinstall them from LG's Content Store. Hidden ones can be shown again on the dashboard.
 - **YouTube AdFree → stock:** `dev/remove` `youtube.leanback.v4`, then reinstall from the Content Store.
 - **Glasshouse / root:** uninstall Glasshouse via the Homebrew Channel; rooting is left in place.
 
@@ -136,8 +184,9 @@ This project is glue around excellent upstream work — go star them:
 - **[Glasshouse](https://github.com/rorygallagher2024/glasshouse)** — the on‑TV home‑replacement + debloat service this repo drives.
 - **[lgtv-grok](https://github.com/SuspectOnTheLam/lgtv-grok)** — the `bin/tvsh` + `bin/tv-push` root‑telnet helpers vendored in `*/bin/` (see `bin/LICENSE`).
 - **[YouTube AdFree / youtube-webos](https://github.com/webosbrew/youtube-webos)** — the ad‑free YouTube app (downloaded from its release, not redistributed here).
-- **[Inter](https://rsms.me/inter/)** — the UI font (`launcher/home/inter-LICENSE.txt`).
-- **[picsum.photos](https://picsum.photos)** — the open sample wallpapers.
+- **[Geist](https://github.com/vercel/geist-font)** — the UI font, under the SIL Open Font License (`launcher/home/geist-LICENSE.txt`).
+- **[Open‑Meteo](https://open-meteo.com)** — weather and city search (data under CC BY 4.0).
+- **Sample wallpapers** — from [Unsplash](https://unsplash.com/license) through [picsum.photos](https://picsum.photos), by [Paul E. Harrer](https://unsplash.com/photos/TI-B-TNYJMU) (peak), [Matteo Minelli](https://unsplash.com/photos/hlnucYOsL-c) (lake), [Tim de Groot](https://unsplash.com/photos/yNGQ830uFB4) (dunes), [Monika Majkowska](https://unsplash.com/photos/Nq8LdWC7HnM) (bay), [Kenneth Thewissen](https://unsplash.com/photos/D76DklsG-5U) (meadow), [Greg Shield](https://unsplash.com/photos/Du30R57aCyM) (range), [Kelly Sikkema](https://unsplash.com/photos/X7dy114KWs4) (dusk), [Paula Borowska](https://unsplash.com/photos/04paG2PxKGs) (beach).
 
 ## License
 
