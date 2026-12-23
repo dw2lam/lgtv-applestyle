@@ -949,7 +949,6 @@ function startTimer() { setPref('sleepAt', prefs.sleepTimer === '0' ? 0 : Math.r
 // Rows that do nothing while another setting is off.
 function pointless(key) {
   if (key === 'interval' || key === 'shuffle') return prefs.keep;
-  if (key === 'idleReturn') return !prefs.alwaysOn;
   if (key === 'offAfter') return prefs.alwaysOn;
   if (key === 'dimFrom' || key === 'dimTo') return !prefs.nightDim;
   if (key === 'wakeAt' || key === 'nightAfter') return !prefs.nightDim && !prefs.nightSleep;

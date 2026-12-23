@@ -1,12 +1,12 @@
 #!/bin/sh
 # webosbrew boot hook for the Aerial launcher. It does four things, all set in the launcher's Settings:
 #
-# 1. Always On (off by default): the TV's own automatic power-offs and screen saver are switched off while
-#    it is on, and put back on when it is turned off. If it was never on, they are left as they are.
-# 2. Return to Wallpaper: with Always On, an app left alone for 10 minutes (the default) gives way to
-#    the wallpaper.
+# 1. LG's screen saver is switched off: the wallpaper is this TV's screen saver.
+#    Always On (off by default): the TV's own automatic power-offs are switched off too, and put back on when it is
+#    turned off. If it was never on, they are left as they are.
+# 2. Return to Wallpaper: an app left alone for 10 minutes (the default) gives way to the wallpaper.
 #    "Left alone" means no button pressed AND nothing playing: no video or music, and no picture from
-#    an HDMI device. LG's screen saver has no part in it. Whenever the TV's answer isn't clear, or it
+#    an HDMI device. Whenever the TV's answer isn't clear, or it
 #    has never seen this remote press a button, it leaves the app where it is.
 #    After a power cut or a restart some TVs come back on their last input, not on Home. If that one is
 #    empty and nobody has pressed anything, the wallpaper opens after about half a minute.
@@ -16,7 +16,7 @@
 # 4. Turning the TV off: when nobody has used it for as long as chosen in Turn Off After (only with Always On
 #    off), or when the Sleep Timer runs out. A notice comes a minute before; any button then keeps it on.
 #
-# To uninstall: turn Always On and Sleep at Night off, wait 15 s, delete this file, restart.
+# To uninstall: run this file with the word remove. LG's own settings and the backlight come back.
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
 STATE=/var/lib/tvweb/home-launcher/state/own.json
 RUN=/tmp/aerial-always-on
@@ -145,6 +145,9 @@ rest() {
   done
 }
 
+# Asked again until the TV takes it. Not every model has this setting, so not for ever.
+screen_saver() { ask com.webos.settingsservice/setSystemSettings "{\"category\":\"general\",\"settings\":{\"screenSaverEnabled\":\"$1\"}}" | grep -q '"returnValue": *true'; }
+no_screen_saver() { [ "$tries" -lt 20 ] || return; tries=$((tries + 1)); if screen_saver off; then tries=20; fi; }
 always_on() {
   want=on
   grep -q '"alwaysOn" *: *true' "$STATE" 2>/dev/null && want=off
@@ -152,8 +155,6 @@ always_on() {
   if [ "$want" = off ]; then : > "$CHANGED"; elif [ ! -f "$CHANGED" ]; then last=on; return; fi
   ask com.webos.settingsservice/setSystemSettings "{\"category\":\"time\",\"settings\":{\"noSignalAutoOff\":\"$want\",\"autoOff15Min\":\"$want\",\"autoOff2HourOnTimer\":\"$want\"}}" |
     grep -q '"returnValue": *true' && last=$want
-  # Not every model has this one, so its answer doesn't matter.
-  ask com.webos.settingsservice/setSystemSettings "{\"category\":\"general\",\"settings\":{\"screenSaverEnabled\":\"$want\"}}" >/dev/null
   if [ "$last" = on ]; then rm -f "$CHANGED"; fi
 }
 
@@ -165,7 +166,7 @@ idle_return() {
     limit=$((${m:-10} * 60))
   fi
   t="$(now)"
-  [ "$limit" -gt 0 ] && [ "$want" = off ] || { since=$t; return; }
+  [ "$limit" -gt 0 ] || { since=$t; return; }
   app="$(ask com.webos.applicationManager/getForegroundAppInfo '{}' | sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p')"
   if [ -z "$app" ] || [ "$app" != "$was" ]; then was=$app; since=$t; return; fi
   if [ "$app" = "$HOME_ID" ] || [ "$app" = com.tvweb.home ]; then since=$t; return; fi
@@ -194,7 +195,7 @@ empty_input() {
 # Only in the first 5 minutes after a start, only until someone presses a button, and only once.
 start_home() {
   [ -z "$begun" ] || return
-  if [ "$(now)" -gt 300 ] || [ -f "$PRESSED" ] || [ "$want" != off ]; then begun=1; return; fi
+  if [ "$(now)" -gt 300 ] || [ -f "$PRESSED" ]; then begun=1; return; fi
   app="$(ask com.webos.applicationManager/getForegroundAppInfo '{}' | sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p')"
   case "$app" in
     '') return ;;
@@ -252,11 +253,19 @@ turn_off() {
   fi
 }
 
+if [ "$1" = remove ]; then
+  [ -s "$SAVED" ] && brighten
+  screen_saver on
+  if [ -f "$CHANGED" ]; then STATE=/dev/null; last=; always_on; fi
+  rm -f "$PIDF" /var/lib/webosbrew/init.d/70-aerial-always-on; echo REMOVED; exit 0
+fi
+
 (
   trap 'kill $listeners 2>/dev/null; exit 0' TERM
-  last=; was=; clicks=; flag=; dark=; begun=; empty=0; seen=; warned=; ended=0; since_notice=0; since="$(now)"; used=$since; HOME_ID=
+  last=; was=; clicks=; flag=; dark=; begun=; empty=0; tries=0; seen=; warned=; ended=0; since_notice=0; since="$(now)"; used=$since; HOME_ID=
   find_home; say "started, launcher is $HOME_ID"
   while true; do
+    no_screen_saver
     always_on
     watch_inputs
     start_home

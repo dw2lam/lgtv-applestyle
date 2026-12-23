@@ -75,7 +75,7 @@ for id in $HIDE; do
 done
 echo "=== 7. Stop apps updating themselves ==="
 # So LG's store can't replace YouTube AdFree with the stock app. LG's screen saver isn't touched
-# here: it follows the launcher's Always On setting.
+# here: the launcher's helper switches it off.
 printf 'appUpdateMode=manual -> '
 luna-send -n 1 luna://com.webos.settingsservice/setSystemSettings \
   '{"category":"option","settings":{"appUpdateMode":"manual"}}' 2>&1 | grep -o '"returnValue":[a-z]*'

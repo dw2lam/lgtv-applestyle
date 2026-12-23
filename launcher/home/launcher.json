@@ -141,14 +141,14 @@
       "key": "alwaysOn",
       "type": "toggle",
       "label": "Always On",
-      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: the TV's own screen saver and automatic power-off work as usual.",
+      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: the TV's own automatic power-off works as usual. LG's screen saver stays off either way.",
       "default": false
     },
     {
       "key": "idleReturn",
       "type": "select",
       "label": "Return to wallpaper",
-      "help": "With Always On, an app or empty input nobody has touched for this long gives way to the wallpaper. Anything still playing is left alone.",
+      "help": "An app or empty input nobody has touched for this long gives way to the wallpaper. Anything still playing is left alone.",
       "default": "10",
       "options": [
         {
