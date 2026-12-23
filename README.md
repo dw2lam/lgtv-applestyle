@@ -150,8 +150,8 @@ You can change what Home and Down do in Settings, the gear button beside the inp
 ## Night
 
 A wallpaper nobody has touched for 5 minutes goes through two stages. Any button brings it straight back, and
-apps, films and HDMI inputs are never dimmed. Change any of it in the launcher's Settings, under **Night**, or on
-the Glasshouse dashboard.
+apps, films and HDMI inputs are never dimmed. Everything about standby, sleep and waking is in one place:
+**Settings → Standby and Sleep**, with tonight's times at the top. It is all on the Glasshouse dashboard too.
 
 | Setting | At first | What it does |
 |---|---|---|
@@ -163,7 +163,7 @@ the Glasshouse dashboard.
 | Backlight | 10% | The level while asleep. Yours comes back on waking |
 | Show Clock and Weather | Off | Shows them dimly |
 | Wake At | 9 AM | Ends both stages |
-| Start When Unused For | 5 minutes | How long without a button press |
+| Dim and Sleep After | 5 minutes | How long without a button press |
 
 If you don't want the TV lit all night, choose **Screen Off**. It is also the kindest to the panel.
 
@@ -172,16 +172,16 @@ If you don't want the TV lit all night, choose **Screen Off**. It is also the ki
 ## Always On and OLED TVs
 
 Always On is on by default, so **the TV won't switch itself off**. Use the remote's power button, or turn
-Always On off in Settings to bring back LG's screen saver and automatic power‑off.
+Always On off in Settings → Standby and Sleep to bring back LG's screen saver and automatic power‑off.
 
 While Always On is on, an app nobody has touched for 10 minutes gives way to the wallpaper. Change the time, or choose
-Never, under **Return to Wallpaper** in Settings. It stays out of the way while video or music is playing, or while an HDMI
+Never, under **Return to Wallpaper** in Settings → Standby and Sleep. It stays out of the way while video or music is playing, or while an HDMI
 device is sending a picture; a paused video counts as left alone. If the TV can't tell, the app stays, so an app
 that never reports its state may not give way. Live TV always stays. It needs to have seen the remote used since the TV was
 last switched on at the wall or restarted. What it did is logged on the TV in `/tmp/aerial-always-on.log`.
 
 On an OLED TV, leave **Shift to Prevent Burn‑In** on (the default) and let the photos change. For less risk,
-also turn off **Show on Screen Saver** so that the clock and weather only appear with the apps, or turn Always On off.
+also turn off **Show Clock and Weather** in Standby and Sleep so that the clock and weather only appear with the apps, or turn Always On off.
 
 ---
 
@@ -197,7 +197,7 @@ remote button inside YouTube for its ad‑block / SponsorBlock settings.
 
 ## Undo
 
-- **LG's screen saver and automatic power‑off:** turn off Always On in the launcher's Settings. They come back within 15 seconds.
+- **LG's screen saver and automatic power‑off:** turn off Always On in Settings → Standby and Sleep. They come back within 15 seconds.
 - **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; turn Always On and Sleep at Night off first, then delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart.
 - **Removed apps:** reinstall them from LG's Content Store. Hidden ones can be shown again on the dashboard.
 - **YouTube AdFree → stock:** `dev/remove` `youtube.leanback.v4`, then reinstall from the Content Store.

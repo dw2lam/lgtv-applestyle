@@ -1,6 +1,143 @@
 {
   "settings": [
     {
+      "key": "homeOpensApps",
+      "type": "toggle",
+      "label": "Home button opens and closes the apps",
+      "help": "Off: Home shows the wallpaper, and Up opens the apps.",
+      "default": true
+    },
+    {
+      "key": "downOpensInputs",
+      "type": "toggle",
+      "label": "Down button opens the inputs",
+      "help": "Off: Down on the wallpaper opens the photos.",
+      "default": true
+    },
+    {
+      "key": "keep",
+      "type": "toggle",
+      "label": "Keep this photo",
+      "help": "The photo on the TV stays up until you turn this off or pick another.",
+      "default": false
+    },
+    {
+      "key": "interval",
+      "type": "select",
+      "label": "Change photo every",
+      "default": "14400",
+      "options": [
+        {
+          "value": "10",
+          "label": "10 seconds"
+        },
+        {
+          "value": "30",
+          "label": "30 seconds"
+        },
+        {
+          "value": "60",
+          "label": "1 minute"
+        },
+        {
+          "value": "300",
+          "label": "5 minutes"
+        },
+        {
+          "value": "900",
+          "label": "15 minutes"
+        },
+        {
+          "value": "1800",
+          "label": "30 minutes"
+        },
+        {
+          "value": "3600",
+          "label": "1 hour"
+        },
+        {
+          "value": "14400",
+          "label": "4 hours"
+        },
+        {
+          "value": "28800",
+          "label": "8 hours"
+        },
+        {
+          "value": "43200",
+          "label": "12 hours"
+        },
+        {
+          "value": "86400",
+          "label": "1 day"
+        },
+        {
+          "value": "604800",
+          "label": "1 week"
+        }
+      ]
+    },
+    {
+      "key": "shuffle",
+      "type": "toggle",
+      "label": "Shuffle",
+      "default": true
+    },
+    {
+      "key": "shift",
+      "type": "toggle",
+      "label": "Shift to prevent burn-in",
+      "help": "Every two minutes the photo glides a few pixels, slightly enlarged.",
+      "default": true
+    },
+    {
+      "key": "clock",
+      "type": "toggle",
+      "label": "Show clock",
+      "default": true
+    },
+    {
+      "key": "h24",
+      "type": "toggle",
+      "label": "24-hour time",
+      "default": false
+    },
+    {
+      "key": "weather",
+      "type": "toggle",
+      "label": "Show weather",
+      "default": true
+    },
+    {
+      "key": "city",
+      "type": "text",
+      "label": "Weather location",
+      "help": "A city, such as Lisbon or Portland, Maine. You can also search for it on the TV. Empty: the main city of the TV's time zone.",
+      "placeholder": "Automatic",
+      "maxLength": 80,
+      "default": ""
+    },
+    {
+      "key": "units",
+      "type": "select",
+      "label": "Temperature",
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "f",
+          "label": "Fahrenheit"
+        },
+        {
+          "value": "c",
+          "label": "Celsius"
+        }
+      ]
+    },
+    {
       "key": "alwaysOn",
       "type": "toggle",
       "label": "Always On",
@@ -37,6 +174,41 @@
         {
           "value": "0",
           "label": "Never"
+        }
+      ]
+    },
+    {
+      "key": "saverInfo",
+      "type": "toggle",
+      "label": "Show clock and weather when nobody is using the TV",
+      "help": "Off: only the wallpaper shows when nobody is using the TV. They still appear with the apps.",
+      "default": true
+    },
+    {
+      "key": "nightAfter",
+      "type": "select",
+      "label": "Dim and sleep after",
+      "default": "300",
+      "options": [
+        {
+          "value": "60",
+          "label": "1 minute"
+        },
+        {
+          "value": "300",
+          "label": "5 minutes"
+        },
+        {
+          "value": "600",
+          "label": "10 minutes"
+        },
+        {
+          "value": "1800",
+          "label": "30 minutes"
+        },
+        {
+          "value": "3600",
+          "label": "1 hour"
         }
       ]
     },
@@ -505,178 +677,6 @@
         {
           "value": "23",
           "label": "11 PM"
-        }
-      ]
-    },
-    {
-      "key": "nightAfter",
-      "type": "select",
-      "label": "Start when unused for",
-      "default": "300",
-      "options": [
-        {
-          "value": "60",
-          "label": "1 minute"
-        },
-        {
-          "value": "300",
-          "label": "5 minutes"
-        },
-        {
-          "value": "600",
-          "label": "10 minutes"
-        },
-        {
-          "value": "1800",
-          "label": "30 minutes"
-        },
-        {
-          "value": "3600",
-          "label": "1 hour"
-        }
-      ]
-    },
-    {
-      "key": "homeOpensApps",
-      "type": "toggle",
-      "label": "Home button opens and closes the apps",
-      "help": "Off: Home shows the wallpaper, and Up opens the apps.",
-      "default": true
-    },
-    {
-      "key": "downOpensInputs",
-      "type": "toggle",
-      "label": "Down button opens the inputs",
-      "help": "Off: Down on the wallpaper opens the photos.",
-      "default": true
-    },
-    {
-      "key": "keep",
-      "type": "toggle",
-      "label": "Keep this photo",
-      "help": "The photo on the TV stays up until you turn this off or pick another.",
-      "default": false
-    },
-    {
-      "key": "interval",
-      "type": "select",
-      "label": "Change photo every",
-      "default": "14400",
-      "options": [
-        {
-          "value": "10",
-          "label": "10 seconds"
-        },
-        {
-          "value": "30",
-          "label": "30 seconds"
-        },
-        {
-          "value": "60",
-          "label": "1 minute"
-        },
-        {
-          "value": "300",
-          "label": "5 minutes"
-        },
-        {
-          "value": "900",
-          "label": "15 minutes"
-        },
-        {
-          "value": "1800",
-          "label": "30 minutes"
-        },
-        {
-          "value": "3600",
-          "label": "1 hour"
-        },
-        {
-          "value": "14400",
-          "label": "4 hours"
-        },
-        {
-          "value": "28800",
-          "label": "8 hours"
-        },
-        {
-          "value": "43200",
-          "label": "12 hours"
-        },
-        {
-          "value": "86400",
-          "label": "1 day"
-        },
-        {
-          "value": "604800",
-          "label": "1 week"
-        }
-      ]
-    },
-    {
-      "key": "shuffle",
-      "type": "toggle",
-      "label": "Shuffle",
-      "default": true
-    },
-    {
-      "key": "shift",
-      "type": "toggle",
-      "label": "Shift to prevent burn-in",
-      "help": "Every two minutes the photo glides a few pixels, slightly enlarged.",
-      "default": true
-    },
-    {
-      "key": "saverInfo",
-      "type": "toggle",
-      "label": "Show clock and weather on the screen saver",
-      "help": "Off: only the wallpaper shows when nobody is using the TV. They still appear with the apps.",
-      "default": true
-    },
-    {
-      "key": "clock",
-      "type": "toggle",
-      "label": "Show clock",
-      "default": true
-    },
-    {
-      "key": "h24",
-      "type": "toggle",
-      "label": "24-hour time",
-      "default": false
-    },
-    {
-      "key": "weather",
-      "type": "toggle",
-      "label": "Show weather",
-      "default": true
-    },
-    {
-      "key": "city",
-      "type": "text",
-      "label": "Weather location",
-      "help": "A city, such as Lisbon or Portland, Maine. You can also search for it on the TV. Empty: the main city of the TV's time zone.",
-      "placeholder": "Automatic",
-      "maxLength": 80,
-      "default": ""
-    },
-    {
-      "key": "units",
-      "type": "select",
-      "label": "Temperature",
-      "default": "auto",
-      "options": [
-        {
-          "value": "auto",
-          "label": "Automatic"
-        },
-        {
-          "value": "f",
-          "label": "Fahrenheit"
-        },
-        {
-          "value": "c",
-          "label": "Celsius"
         }
       ]
     }

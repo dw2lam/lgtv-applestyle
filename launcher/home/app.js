@@ -36,7 +36,7 @@ function loadPrefs() {
       if (!all.welcomed) { toast('Press Home or Up for your apps', 9000); GH.storage.set('welcomed', true); }
     }
     remember(); drawKeep(); drift(); applyWidgets(); schedule(); tick(); loadWeather();
-    rows.forEach(function (r) { r.draw(); });
+    drawRows();
   });
 }
 
@@ -53,6 +53,7 @@ var ICON = {
   gear: svg(teeth + '<path fill-rule="evenodd" d="M16 5.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm0 6.300a4.200 4.200 0 1 1 0 8.400 4.200 4.200 0 0 1 0-8.400z"/>'),
   space: svg('<path d="M4 13h3.200v5.800h17.600V13H28v9H4z"/>'),
   delete: svg('<path fill-rule="evenodd" d="M11 6h16a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H11a3 3 0 0 1-2.300-1L1.500 16l7.200-9A3 3 0 0 1 11 6zm3.700 4.600L12.600 12.700 15.900 16l-3.300 3.300 2.100 2.100 3.300-3.300 3.300 3.300 2.100-2.100L20.100 16l3.300-3.300-2.100-2.100-3.300 3.300z"/>'),
+  next: '<svg viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l7 7-7 7"/></svg>',
   updown: '<svg viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l6-6 6 6M3 18l6 6 6-6"/></svg>'
 };
 var CLOUD = '<path d="M9.500 24a6 6 0 0 1-.6-12 8 8 0 0 1 15.200 1.600A5.300 5.300 0 0 1 23.500 24z"/>';
@@ -747,20 +748,38 @@ var CHOICES = { interval: INTERVALS, idleReturn: IDLE, dimFrom: [['sunset', 'Sun
   sleepEvery: [['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
   sleepBacklight: [['keep', 'Unchanged'], ['50', '50%'], ['25', '25%'], ['10', '10%'], ['0', 'Lowest']],
   units: [['auto', 'Automatic'], ['f', 'Fahrenheit'], ['c', 'Celsius']] };
-var FORM = [
+// Each pane: its groups, and in them [key, label, what to do after a change].
+var FORM = { settings: [
   ['Home', [['homeOpensApps', 'Home Button Opens Apps'], ['downOpensInputs', 'Down Button Opens Inputs'],
-    ['powerOn', 'Start Here at Power-On'], ['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'], ['tv', 'TV Settings', openTvSettings]]],
+    ['standby', 'Standby and Sleep', function () { open('standby'); }], ['tv', 'TV Settings', openTvSettings]]],
   ['Photos', [['keep', 'Keep This Photo', keepChanged], ['interval', 'Change Photo Every', restart], ['shuffle', 'Shuffle', reorder],
     ['shift', 'Shift to Prevent Burn-In', drift]]],
-  ['Night', [['nightDim', 'Dim at Night', nightChanged], ['dimFrom', 'Dim From'], ['dimTo', 'Dim To'],
-    ['nightSleep', 'Sleep at Night', nightChanged], ['sleepFrom', 'Sleep From'], ['sleepShow', 'While Asleep', drawRows], ['sleepLevel', 'Photo Brightness'],
-    ['sleepEvery', 'Change Photo Every'], ['sleepBacklight', 'Backlight'], ['sleepInfo', 'Show Clock and Weather'],
-    ['wakeAt', 'Wake At'], ['nightAfter', 'Start When Unused For']]],
-  ['Clock and Weather', [['saverInfo', 'Show on Screen Saver', applyWidgets], ['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
+  ['Clock and Weather', [['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
     ['weather', 'Show Weather', loadWeather], ['city', 'Weather Location', function () { openPlaces('settings'); }], ['units', 'Temperature', drawWeather]]]
-];
+], standby: [
+  ['When Nobody Is Using the TV', [['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'],
+    ['saverInfo', 'Show Clock and Weather', applyWidgets], ['nightAfter', 'Dim and Sleep After']]],
+  ['Dim', [['nightDim', 'Dim at Night', drawRows], ['dimFrom', 'Dim From'], ['dimTo', 'Dim To']]],
+  ['Sleep', [['nightSleep', 'Sleep at Night', drawRows], ['sleepFrom', 'Sleep From'], ['sleepShow', 'While Asleep', drawRows],
+    ['sleepLevel', 'Photo Brightness'], ['sleepEvery', 'Change Photo Every'], ['sleepBacklight', 'Backlight'], ['sleepInfo', 'Show Clock and Weather']]],
+  ['Wake', [['wakeAt', 'Wake At'], ['powerOn', 'Start Here at Power-On']]]
+] };
+var LINKS = ['tv', 'city', 'standby'];
 var rows = [];
-function nightChanged() { dim(); drawRows(); }
+function row(key) { return rows.filter(function (b) { return b.key === key; })[0]; }
+function rowsOf(pane) { return rows.filter(function (b) { return b.pane === pane; }); }
+// What tonight will look like, in words, at the top of Standby and Sleep.
+function drawPlan() {
+  function at(h) {
+    var m = Math.round(h * 60) % 1440, hour = Math.floor(m / 60), min = ('0' + m % 60).slice(-2);
+    return prefs.h24 ? hour + ':' + min : (hour % 12 || 12) + (min === '00' ? '' : ':' + min) + (hour < 12 ? ' AM' : ' PM');
+  }
+  var start = dimStart(), dims = prefs.nightDim && start !== +prefs.wakeAt, sleeps = prefs.nightSleep && prefs.sleepFrom !== prefs.wakeAt, parts = [];
+  if (dims && !(sleeps && within(+prefs.sleepFrom, +prefs.wakeAt, start))) parts.push('Dims ' + at(start));
+  if (sleeps) parts.push((prefs.sleepShow === 'off' ? 'Screen off ' : 'Sleeps ') + at(+prefs.sleepFrom));
+  if (parts.length) parts.push('Wakes ' + at(+prefs.wakeAt));
+  $('plan').textContent = parts.length ? parts.join('  ·  ') : 'Stays bright all night';
+}
 // Rows that do nothing while another setting is off.
 function pointless(key) {
   if (key === 'interval' || key === 'shuffle') return prefs.keep;
@@ -774,14 +793,14 @@ function choice(key) {
   for (var i = 0; i < CHOICES[key].length; i++) if (CHOICES[key][i][0] === prefs[key]) return i;
   return key === 'interval' ? 7 : key === 'idleReturn' ? 1 : 0;
 }
-FORM.forEach(function (g) {
+Object.keys(FORM).forEach(function (pane) { FORM[pane].forEach(function (g) {
   var group = element('div', 'group');
   g[1].forEach(function (r) {
-    var key = r[0], link = key === 'tv' || key === 'city', b = element('button', 'row'), end = element('div', CHOICES[key] || link ? 'value' : 'switch');
+    var key = r[0], link = LINKS.indexOf(key) >= 0, b = element('button', 'row'), end = element('div', CHOICES[key] || link ? 'value' : 'switch');
     b.appendChild(element('span', '', r[1])); b.appendChild(end);
     b.draw = function () {
       b.classList.toggle('idle', !!pointless(key));
-      if (key === 'tv') return;
+      if (key === 'tv' || key === 'standby') { end.innerHTML = ICON.next; return; }
       if (key === 'city') { end.textContent = placed() ? PLACE.name : 'Not Set'; return; }
       if (CHOICES[key]) { end.innerHTML = CHOICES[key][choice(key)][1] + ICON.updown; return; }
       var on = key === 'powerOn' ? powerOn : prefs[key];
@@ -794,14 +813,16 @@ FORM.forEach(function (g) {
       else if (!link) setPref(key, !prefs[key]);
       b.draw();
       if (r[2]) r[2]();
+      if (pane === 'standby') drawPlan();
     };
-    b.adjustable = !!CHOICES[key]; b.key = key;
+    b.adjustable = !!CHOICES[key]; b.key = key; b.pane = pane;
     b.onclick = function () { b.change(1); };
     b.draw();
     group.appendChild(b); rows.push(b);
   });
-  $('form').appendChild(element('div', 'group-title', g[0])); $('form').appendChild(group);
-});
+  var form = $(pane).querySelector('.form');
+  form.appendChild(element('div', 'group-title', g[0])); form.appendChild(group);
+}); });
 // Whether switching the TV on starts here. The TV's own setting, held by Glasshouse.
 var powerOn = false;
 function api(method, url, body, cb) {
@@ -816,7 +837,7 @@ function api(method, url, body, cb) {
   };
   x.send(body ? JSON.stringify(body) : null);
 }
-function drawRows() { rows.forEach(function (r) { r.draw(); }); }
+function drawRows() { rows.forEach(function (r) { r.draw(); }); drawPlan(); }
 function loadPowerOn() {
   if (GH) api('GET', '/api/home', null, function (d) { if (d) { powerOn = !!d.homeAutoLaunch; drawRows(); } });
 }
@@ -899,7 +920,7 @@ function choose(city, place) {
 }
 
 /* ---------- Focus and panels ---------- */
-var PANELS = ['launcher', 'browser', 'settings', 'forecast', 'places'];
+var PANELS = ['launcher', 'browser', 'settings', 'standby', 'forecast', 'places'];
 var panel = '', focused = null, idleTimer, toastTimer;
 function focus(el, still) {
   if (focused) focused.classList.remove('focus');
@@ -907,8 +928,8 @@ function focus(el, still) {
   if (!el) return;
   el.classList.add('focus');
   if (!still && rows.indexOf(el) >= 0) {
-    var room = $('form').parentNode.clientHeight - 40;
-    $('form').style.transform = 'translateY(' + -Math.max(0, Math.min($('form').offsetHeight - room, el.offsetTop + 30 - room / 2)) + 'px)';
+    var form = el.parentNode.parentNode, room = form.parentNode.clientHeight - 40;
+    form.style.transform = 'translateY(' + -Math.max(0, Math.min(form.offsetHeight - room, el.offsetTop + 30 - room / 2)) + 'px)';
   }
   var track = el.parentNode;
   if (still || !track.classList.contains('track')) return;
@@ -923,12 +944,12 @@ function open(name, target) {
   panel = name;
   if (name) $('toast').classList.remove('shown');
   if (name === 'browser') buildThumbs();
-  if (name === 'settings') loadPowerOn();
+  if (name === 'standby') { drawPlan(); loadPowerOn(); }
   if (name === 'forecast') { showDays(false); drawForecast(); loadWeather(); }
   PANELS.forEach(function (p) { $(p).classList.toggle('shown', p === name); });
   root.classList.toggle('open', !!name);
   root.classList.toggle('lifted', name === 'launcher' || name === 'browser');
-  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : name === 'settings' ? rows[0] : name === 'forecast' ? ($('fxSwitch').hidden ? $('fxWhere') : $('fxSwitch')) : null));
+  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : FORM[name] ? rowsOf(name)[0] : name === 'forecast' ? ($('fxSwitch').hidden ? $('fxWhere') : $('fxSwitch')) : null));
   touch();
 }
 // Down from the wallpaper: straight to the inputs.
@@ -943,9 +964,10 @@ function touch() {
 }
 function back() {
   if (panel === 'browser') open('launcher', $('toPhotos'));
+  else if (panel === 'standby') open('settings', row('standby'));
   else if (panel === 'settings') open('launcher', $('toSettings'));
   else if (panel === 'places' && placesFrom === 'forecast') open('forecast', $('fxWhere'));
-  else if (panel === 'places') open('settings', rows.filter(function (b) { return b.key === 'city'; })[0]);
+  else if (panel === 'places') open('settings', row('city'));
   else if (panel === 'forecast') open('launcher', apps.filter(function (b) { return b.key === 'app weather'; })[0]);
   else open('');
 }
@@ -968,13 +990,13 @@ function grid() {
   if (panel === 'browser') return [[$('keep')], thumbs];
   if (panel === 'forecast') return [[$('fxSwitch'), $('fxWhere')].filter(function (b) { return !b.hidden; })];
   if (panel === 'places') return keyRows.concat(found.map(function (b) { return [b]; }));
-  return rows.map(function (r) { return [r]; });
+  return rowsOf(panel).map(function (r) { return [r]; });
 }
 function vertical(d) {
   if (panel === 'forecast') { if (d > 0) back(); return; }
   var g = grid(), y = 0;
   g.forEach(function (r, i) { if (r.indexOf(focused) >= 0) y = i; });
-  if (d > 0 && y === g.length - 1) { if (panel !== 'settings' && panel !== 'places') open(''); return; }
+  if (d > 0 && y === g.length - 1) { if (!FORM[panel] && panel !== 'places') open(''); return; }
   var row = g[y + d];
   if (!row) return;
   if (panel === 'browser' && row === thumbs) return focus(thumbs[current]);
@@ -1024,7 +1046,7 @@ document.addEventListener('mousemove', touch);
 document.addEventListener('click', function (e) {
   if (e.isTrusted && !e.target.closest('.panel')) open(panel ? '' : 'launcher');
 });
-if (GH && GH.onWheel) GH.onWheel(function (d) { if (panel === 'settings') vertical(d); else if (panel === 'launcher' || panel === 'browser') horizontal(d); touch(); });
+if (GH && GH.onWheel) GH.onWheel(function (d) { if (FORM[panel]) vertical(d); else if (panel === 'launcher' || panel === 'browser') horizontal(d); touch(); });
 
 /* ---------- Sleeping behind apps, and the Home button ---------- */
 var asleep = false, leaving = false, lastBeat = Date.now(), screenOff = false, wokeAt = 0;

@@ -104,8 +104,10 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 /* Settings */
 .side { top: 40px; right: 60px; bottom: 40px; width: 680px; padding: 32px 0 0; transform: translateX(300px); }
 .side h1 { padding: 0 64px; }
-#view { height: 918px; padding: 0 40px; overflow: hidden; border-radius: 0 0 48px 48px; }
-#form { position: relative; transition: transform .3s var(--ease); }
+.view { height: 918px; padding: 0 40px; overflow: hidden; border-radius: 0 0 48px 48px; }
+#plan { margin: 6px 64px 0; line-height: 30px; white-space: nowrap; font-size: 24px; color: rgba(255,255,255,.62); }
+#standby .view { height: 870px; margin-top: 12px; }
+.form { position: relative; transition: transform .3s var(--ease); }
 .row.idle:not(.focus) > * { opacity: .4; }
 .group-title { margin: 16px 24px 8px; font-size: 24px; color: rgba(255,255,255,.62); }
 .group { border-radius: 26px; background: rgba(255,255,255,.09); }
