@@ -19,7 +19,7 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 **The launcher ("Aerial")**
 - **Wallpaper first.** One photo fills the screen, with the clock and weather over it.
 - **Apps on demand.** Press **Home** or **Up** for your apps and inputs. The wallpaper slides up and melts into a blur behind them.
-- **Your apps, your order.** Hold **OK** on an app to move it or take it off the home row. **All Apps**, the grid button beside the photos, lists everything on the TV (see [Apps](#apps)).
+- **Your apps, your order.** Hold **OK** on an app to move it, take it off the home row or add others. **All Apps**, the card at the end of the row, has everything on the TV (see [Apps](#apps)).
 - **The same drawer over any app.** Press **Input** while something is on: a compact sheet slides up with your apps and inputs, and what you were watching keeps playing, blurred behind it.
 - **Inputs named after what's plugged in.** A console or computer shows up as "PlayStation 5" or "MacBook Pro" when it tells the TV its name (see [Inputs](#inputs)).
 - **Weather for your city.** Search for it on the TV. The Weather page has a moving sky, the next hours and an 8‑day forecast.
@@ -126,11 +126,16 @@ receives the city you type and its coordinates.
 
 ## Apps
 
-**On the home row**, hold **OK** on an app until it lifts. **Left** and **Right** move it, **OK** puts it down, **Back** puts it
-back where it was, and **Down** takes it off the row. With a pointer, hold the click, point to the new place and click again.
+**On the home row**, hold **OK** on an app until it lifts. **Left** and **Right** move it, **OK** puts it down, and **Back** puts it
+back where it was. **Down** brings up a red **Remove** button, and only **OK** on that takes the app off the row. Beside it,
+**Add Apps** lists what isn't on the row yet; the app you choose lands next to the one you were holding, ready to be moved.
+With a pointer, hold the click, point to the new place and click again.
 
-**All Apps** lists every app on the TV. **OK** opens one. Hold **OK** to add it to the end of the home row, or to take it off;
-a check mark shows which ones are there. Taking an app off the row doesn't uninstall it.
+**All Apps**, the card at the end of the row, has every app on the TV, sorted by name or with the home row's first. **OK** opens
+one. Hold **OK** to add it to the home row or remove it, then press **OK** again to confirm. Removing an app from the row
+doesn't uninstall it. The card can be moved like any app, but not removed.
+
+LG's own "Apps", where you install new ones, is called **LG App Store** here and starts out in All Apps only.
 
 The drawer that the Input button opens shows the same apps in the same order. An order set here goes before the one on
 the Glasshouse dashboard.

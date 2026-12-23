@@ -80,21 +80,50 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 .app.focus i { transform: scale(1.09); box-shadow: 0 0 0 5px #fff; }
 .app.focus b { color: #fff; }
 .app.moving { position: relative; z-index: 1; }
-.app.moving i { transform: scale(1.2) translateY(-8px); box-shadow: 0 0 0 5px #fff, 0 26px 50px rgba(0, 0, 0, .45); }
+.app.moving i { transform: scale(1.2) translateY(-4px); box-shadow: 0 0 0 5px #fff, 0 26px 50px rgba(0, 0, 0, .45); }
+
+.glyph svg { width: 76px; height: 76px; }
+.glyph-grid { background: rgba(255,255,255,.2) !important; }
+.glyph-store { background: linear-gradient(#4a5568, #2b3342) !important; }
+
+/* Editing the row: what the keys do, in words above it, and the buttons in the place of the inputs. */
+#hint { position: absolute; top: -56px; left: 88px; line-height: 36px; font-size: 27px; white-space: pre; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); opacity: 0; transition: opacity .25s ease; }
+#hint.shown { opacity: 1; }
+.lift-l.lifted #hint { color: #1d1d1f; text-shadow: none; }
+#inputStrip, #dock .round { transition: transform .25s var(--spring), opacity .2s ease; }
+.editing #inputStrip, .editing #dock .round { opacity: 0; pointer-events: none; }
+#edit { position: absolute; top: 20px; left: 88px; display: flex; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.editing #edit { opacity: 1; pointer-events: auto; }
+#bin { background: #e5342b; opacity: 0; transform: scale(.7); pointer-events: none; transition: transform .28s var(--spring), opacity .18s ease; }
+#bin svg { color: #fff; }
+.binning #bin { opacity: 1; transform: none; pointer-events: auto; }
+.binning #bin.focus { background: #ff3b30; color: #fff; transform: scale(1.06); box-shadow: 0 0 0 5px #fff; }
+.binning .app.moving i { box-shadow: 0 0 0 5px #ff3b30, 0 26px 50px rgba(0, 0, 0, .45); }
 
 /* All Apps */
 #library { top: 0; right: 0; bottom: 0; left: 0; border-radius: 0; box-shadow: none; transform: translateY(80px); }
-#library header { display: flex; align-items: baseline; padding: 60px 88px 0; }
+#library header { display: flex; align-items: center; height: 124px; padding: 60px 88px 0; }
 #library .note { color: rgba(255,255,255,.62); }
-#libView { height: 944px; overflow: hidden; margin-top: 8px; padding: 32px 88px 0; }
-#lib { display: flex; flex-wrap: wrap; transition: transform .32s var(--ease); }
-#lib .app { position: relative; height: 226px; }
-.badge { position: absolute; top: -10px; right: -10px; width: 40px; height: 40px; padding: 8px; border-radius: 50%; background: var(--accent); color: #1d1d1f; opacity: 0; transform: scale(.4); transition: transform .25s var(--spring), opacity .2s ease; }
-.badge svg { display: block; width: 24px; height: 24px; }
-.home > .badge { opacity: 1; transform: none; }
+#sort { display: flex; }
+#sort.away { visibility: hidden; }
+#sort .input { height: 60px; margin: 0 0 0 14px; padding: 0 28px; font-size: 25px; }
+#sort .input.on:not(.focus) { background: rgba(255,255,255,.3); }
+#sort .input:not(.on):not(.focus) { color: rgba(255,255,255,.66); }
+#libView { height: 948px; overflow: hidden; margin-top: 8px; padding: 32px 88px 0; }
+#lib { position: relative; display: flex; flex-wrap: wrap; transition: transform .32s var(--ease); }
+#lib .app { height: 226px; }
+#lib h2 { width: 100%; height: 54px; font-size: 28px; font-weight: 600; color: rgba(255,255,255,.62); }
+/* Holding OK on an app puts one button in the place of its name. */
+.act { display: none; align-items: center; justify-content: center; height: 48px; margin-top: 16px; border-radius: 24px; background: #fff; color: #1d1d1f; font-size: 23px; white-space: nowrap; animation: pop .28s var(--spring); }
+.act svg { width: 26px; height: 26px; margin-right: 8px; }
+.act.red { background: #ff3b30; color: #fff; }
+.armed .act { display: flex; }
+.armed b { display: none !important; }
+.armed.off i { box-shadow: 0 0 0 5px #ff3b30 !important; }
+@keyframes pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 
 /* Inputs */
-#dock { display: flex; align-items: center; padding: 8px 88px 40px 0; }
+#dock { position: relative; display: flex; align-items: center; padding: 8px 88px 40px 0; }
 #inputStrip { flex: 1; padding: 12px 20px 12px 88px; }
 .input {
   flex: none; display: flex; align-items: center; height: 84px; padding: 0 34px 0 26px; margin-right: 22px;

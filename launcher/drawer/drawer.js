@@ -23,7 +23,9 @@ function call(uri, params, done) {
 }
 function appTile(a) {
   var b = element('button', 'app'), tile = element('i', '', a.icon ? '' : a.title.charAt(0)), img = element('img');
-  if (a.icon) {
+  if (a.glyph) {
+    tile.className = 'glyph glyph-' + a.glyph; tile.innerHTML = ICON[a.glyph];
+  } else if (a.icon) {
     img.alt = '';
     img.onload = function () {
       tint(tile, img, '94px');

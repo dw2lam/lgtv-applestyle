@@ -24,17 +24,18 @@
   </div>
 
   <section id="launcher" class="panel sheet" aria-label="Apps">
+    <p id="hint"></p>
     <div class="strip"><div class="track" id="apps"></div></div>
     <div id="dock">
       <div class="strip" id="inputStrip"><div class="track" id="inputs"></div></div>
-      <button id="toApps" class="round" aria-label="All Apps"></button>
       <button id="toPhotos" class="round" aria-label="Photos"></button>
       <button id="toSettings" class="round" aria-label="Settings"></button>
+      <div id="edit"><button id="plus" class="input"></button><button id="bin" class="input"></button></div>
     </div>
   </section>
 
   <section id="library" class="panel" aria-label="All Apps">
-    <header><h1>All Apps</h1><span class="note">Hold OK to add an app to the home screen, or take it off</span></header>
+    <header><h1 id="libTitle"></h1><span class="note" id="libNote"></span><div id="sort"><button class="input">A to Z</button><button class="input">Home Screen First</button></div></header>
     <div id="libView"><div id="lib"></div></div>
   </section>
 
