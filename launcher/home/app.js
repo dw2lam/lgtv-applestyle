@@ -16,7 +16,7 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { alwaysOn: true, idleReturn: '10', nightDim: true, dimFrom: '21', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
+var prefs = { alwaysOn: true, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
   homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
@@ -236,11 +236,30 @@ function tick() {
 // Checked every minute, and ended by any button or pointer movement.
 var lastTouch = performance.now(), sleeping = false, nightTimer, nightBag = [], nightFlag = null;
 function within(from, to, h) { return from < to ? h >= from && h < to : h >= from && from !== to || h < to && from !== to; }
+// Today's sunset where the weather is for, as an hour of the TV's clock (17.9 is 5:54 PM). null where
+// the place isn't known or the sun doesn't set. Worked out here, so it needs no internet. Good to a few minutes.
+function sunset() {
+  if (!placed()) return null;
+  var R = Math.PI / 180, noon = new Date(); noon.setHours(12, 0, 0, 0);
+  var n = Math.round(noon / 864e5 - 10957.5 + PLACE.lon / 360), day = n - PLACE.lon / 360;       // days since the start of 2000
+  var g = (357.5291 + .98560028 * day) * R, l = (280.4665 + .98564736 * day + 1.9148 * Math.sin(g) + .02 * Math.sin(2 * g)) * R;
+  var tilt = Math.asin(Math.sin(l) * Math.sin(23.44 * R)), lat = PLACE.lat * R;
+  var c = (Math.sin(-.833 * R) - Math.sin(lat) * Math.sin(tilt)) / (Math.cos(lat) * Math.cos(tilt));
+  if (!(Math.abs(c) <= 1)) return null;
+  var at = new Date((day + .0053 * Math.sin(g) - .0069 * Math.sin(2 * l) + Math.acos(c) / R / 360 + 10957.5) * 864e5);
+  return at.getHours() + at.getMinutes() / 60;
+}
+function dimStart() {
+  var after = /^sunset(\d?)$/.exec(prefs.dimFrom);
+  if (!after) return +prefs.dimFrom;
+  var set = sunset();
+  return set === null ? 21 : (set + +after[1]) % 24;        // 9 PM where there is no sunset to go by
+}
 function nightStage() {
-  var h = new Date().getHours();
+  var now = new Date(), h = now.getHours() + now.getMinutes() / 60;
   if (panel || asleep || performance.now() - lastTouch < +prefs.nightAfter * 1000) return '';
   if (prefs.nightSleep && within(+prefs.sleepFrom, +prefs.wakeAt, h)) return 'sleep';
-  return prefs.nightDim && within(+prefs.dimFrom, +prefs.wakeAt, h) ? 'dim' : '';
+  return prefs.nightDim && within(dimStart(), +prefs.wakeAt, h) ? 'dim' : '';
 }
 function dim() {
   var stage = nightStage(), on = stage === 'sleep';
@@ -723,7 +742,7 @@ var INTERVALS = [['10', '10 seconds'], ['30', '30 seconds'], ['60', '1 minute'],
 var IDLE = [['5', 'After 5 minutes'], ['10', 'After 10 minutes'], ['20', 'After 20 minutes'], ['30', 'After 30 minutes'], ['60', 'After 1 hour'], ['0', 'Never']];
 var HOURS = [];
 for (var hour = 0; hour < 24; hour++) HOURS.push([String(hour), (hour % 12 || 12) + (hour < 12 ? ' AM' : ' PM')]);
-var CHOICES = { interval: INTERVALS, idleReturn: IDLE, dimFrom: HOURS, sleepFrom: HOURS, wakeAt: HOURS, nightAfter: [['60', '1 minute'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
+var CHOICES = { interval: INTERVALS, idleReturn: IDLE, dimFrom: [['sunset', 'Sunset'], ['sunset1', '1 hour after sunset'], ['sunset2', '2 hours after sunset']].concat(HOURS), sleepFrom: HOURS, wakeAt: HOURS, nightAfter: [['60', '1 minute'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
   dimTo: [['75', '75%'], ['50', '50%'], ['25', '25%'], ['10', '10%']], sleepShow: [['photos', 'Dark Photos'], ['off', 'Screen Off']], sleepLevel: [['45', 'Brighter'], ['28', 'Dark'], ['14', 'Darkest']],
   sleepEvery: [['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
   sleepBacklight: [['keep', 'Unchanged'], ['50', '50%'], ['25', '25%'], ['10', '10%'], ['0', 'Lowest']],

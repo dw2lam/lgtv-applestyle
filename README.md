@@ -24,7 +24,7 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 - **Always On.** When nobody is using the TV it shows the wallpaper. LG's screen saver and automatic power‑off stay off.
 - **Back to the wallpaper by itself.** An app or empty input left alone for 10 minutes gives way to the wallpaper. Anything still playing is left alone.
 - **Readable on any photo.** Text turns dark by itself where a photo is bright.
-- **Sleeps in stages at night.** It dims from 9 PM. From midnight to 9 AM it shows black versions of your photos that keep changing, with no clock or weather and the backlight turned down, or switches the screen off. Every part is adjustable (see [Night](#night)).
+- **Sleeps in stages at night.** It dims from an hour after sunset. From midnight to 9 AM it shows black versions of your photos that keep changing, with no clock or weather and the backlight turned down, or switches the screen off. Every part is adjustable (see [Night](#night)).
 - **Your photos, your pace.** Keep one photo or change it every 10 seconds to 1 week, and shift the picture to prevent burn‑in.
 - **Light.** Plain HTML, CSS and JavaScript with no build step, and never more than two full‑size photos in memory.
 
@@ -155,7 +155,7 @@ the Glasshouse dashboard.
 
 | Setting | At first | What it does |
 |---|---|---|
-| Dim at Night, Dim From, Dim To | On, 9 PM, 25% | Darkens the wallpaper |
+| Dim at Night, Dim From, Dim To | On, 1 hour after sunset, 25% | Darkens the wallpaper. Sunset follows the weather location; without one it starts at 9 PM. Or pick a fixed hour |
 | Sleep at Night, Sleep From | On, 12 AM | The darker second stage |
 | While Asleep | Dark Photos | Black versions of your photos, or **Screen Off** |
 | Photo Brightness | Dark | How bright the brightest parts may be |

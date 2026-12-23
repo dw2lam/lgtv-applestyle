@@ -51,8 +51,20 @@
       "key": "dimFrom",
       "type": "select",
       "label": "Dim from",
-      "default": "21",
+      "default": "sunset1",
       "options": [
+        {
+          "value": "sunset",
+          "label": "Sunset"
+        },
+        {
+          "value": "sunset1",
+          "label": "1 hour after sunset"
+        },
+        {
+          "value": "sunset2",
+          "label": "2 hours after sunset"
+        },
         {
           "value": "0",
           "label": "12 AM"
@@ -149,7 +161,8 @@
           "value": "23",
           "label": "11 PM"
         }
-      ]
+      ],
+      "help": "Sunset is worked out for the weather location. Without one, dimming starts at 9 PM."
     },
     {
       "key": "dimTo",
