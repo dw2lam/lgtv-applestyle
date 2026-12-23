@@ -172,11 +172,11 @@ function readTone(im) {
   }
   try {
     cover(g, im, W, H);
-    return { 'bright-l': bright(9, 84, .76), 'bright-r': bright(129, 84, .76), 'lift-l': bright(9, 69, .62), 'lift-r': bright(129, 69, .62) };
+    return { 'bright-l': bright(9, 84, .76), 'bright-r': bright(129, 84, .76), 'lift-l': bright(9, 69, .62), 'lift-r': bright(129, 69, .62), 'lift-c': bright(69, 84, .8) };
   } catch (e) { return {}; }                  // opened straight from disk, where pictures can't be read
 }
 function applyTone(i) {
-  ['bright-l', 'bright-r', 'lift-l', 'lift-r'].forEach(function (k) { root.classList.toggle(k, !!(tones[i] && tones[i][k])); });
+  ['bright-l', 'bright-r', 'lift-l', 'lift-r', 'lift-c'].forEach(function (k) { root.classList.toggle(k, !!(tones[i] && tones[i][k])); });
 }
 function neighbour(d) { return order[(order.indexOf(current) + d + order.length) % order.length]; }
 function step(d) { if (PHOTOS.length > 1) show(neighbour(d)); }
@@ -694,7 +694,9 @@ function lift(b) {
   if (panel !== 'launcher' || apps.indexOf(b) < 0) return;
   orderBefore = apps.slice(); moving = b; justLifted = byPointer;
   b.classList.add('moving'); $('launcher').classList.add('editing');
-  $('bin').lastChild.textContent = 'Remove ' + nameOf(b);
+  $('bin').setAttribute('aria-label', 'Remove ' + nameOf(b));
+  $('bin').style.transition = 'none'; placeBin(); $('bin').offsetWidth; $('bin').style.transition = '';      // starts under this app
+  $('launcher').classList.toggle('binning', !b.app.last);
   aim(null); touch();
 }
 function idOf(b) { return b.key.slice(4); }
@@ -705,26 +707,28 @@ function hint(text) {
   if (text) $('hint').textContent = text;
   $('hint').classList.toggle('shown', !!text);
 }
-// While an app is picked up, the arrows move it, or are down at the buttons: aim is where they are. The bin only
-// shows once it is asked for, and only OK on it takes the app off. All Apps stays: it is the way to the rest.
+// While an app is picked up, the arrows move it, or are down at the buttons: aim is where they are. Only OK on
+// the trash can takes the app off. All Apps has none: it is the way to the rest.
 var aimed = null;
 function aim(at) {
   if (at === 'bin' && moving.app.last) at = 'plus';
   aimed = at;
-  var name = nameOf(moving);
-  if (at !== 'plus') $('launcher').classList.toggle('binning', at === 'bin' || (byPointer && !moving.app.last));
   focus(at ? $(at) : moving);
-  hint(at === 'bin' ? 'Press OK to take ' + name + ' off the home screen  ·  Up to keep it' :
-    at === 'plus' ? 'Press OK to choose an app to add  ·  Up to go back' :
-    byPointer ? 'Point to where ' + name + ' should go, then click' :
-    'Left and Right to move  ·  Down to ' + (moving.app.last ? 'add apps' : 'remove or add apps') + '  ·  OK when done');
+  hint(at === 'bin' ? 'OK to remove' : at === 'plus' ? '' : byPointer ? 'Click to place' : 'Left or Right to move  ·  OK when done');
+  placeBin();
+}
+// The can sits under the app, and the plus on the right makes room if that is where the app is. Worked out from
+// where the row is going to be, as it may still be sliding there.
+function placeBin() {
+  var track = $('apps'), at = /-?[\d.]+/.exec(track.style.transform), x = 88 + moving.offsetLeft - track.firstChild.offsetLeft + moving.offsetWidth / 2 + (at ? +at[0] : 0);
+  $('bin').style.setProperty('--x', x + 'px');
+  $('plus').style.right = Math.max(88, x + 70 > 1832 - $('plus').offsetWidth && !moving.app.last ? 1920 - x + 70 : 0) + 'px';
 }
 function editKey(k) {
   if (!aimed) return k === 'left' || k === 'right' ? shift(k === 'right' ? 1 : -1) : k === 'ok' || k === 'back' ? drop(k === 'ok') : k === 'down' ? aim('bin') : undefined;
   if (k === 'ok') $(aimed).click();
-  else if (k === 'up' || k === 'back') { $('launcher').classList.remove('binning'); aim(null); }
-  else if (k === 'left') aim('plus');
-  else if (k === 'right') aim('bin');
+  else if (k === 'up' || k === 'back') aim(null);
+  else if (k === 'left' || k === 'right') aim(aimed === 'bin' ? 'plus' : 'bin');
 }
 function shift(d) {
   var from = apps.indexOf(moving), to = Math.max(0, Math.min(apps.length - 1, from + d));
@@ -735,6 +739,7 @@ function shift(d) {
   });
   justLifted = false;
   if (!byPointer) focus(moving);
+  placeBin();
 }
 // Each tile that changes places glides there from where it was.
 function glide(change) {
@@ -780,7 +785,7 @@ function pickedApp(a) {
 var lib = [], libRows = [], libSeen = '', swallow = false, armed = null, noteTimer, ACROSS = 6;
 function note(text, ms) {
   clearTimeout(noteTimer);
-  $('libNote').textContent = text || (picking ? lib.length ? 'Choose an app for the home screen' : 'Every app is already on the home screen' : '');
+  $('libNote').textContent = text || (picking ? lib.length ? '' : 'Every app is already on the home screen' : '');
   if (ms) noteTimer = setTimeout(note, ms);
 }
 function buildLibrary() {
@@ -826,15 +831,15 @@ function arm(b) {
   var on = onHome(b.app, prefs.homeApps), act = b.lastChild;
   focus(b); armed = b; touch();
   act.className = on ? 'act red' : 'act';
-  act.innerHTML = (on ? ICON.bin : ICON.plus) + (on ? 'Remove from Home' : 'Add to Home');
+  act.innerHTML = on ? ICON.bin : ICON.plus;
   b.classList.toggle('off', on); b.classList.add('armed');
-  note('Press OK to ' + (on ? 'take ' + b.app.title + ' off the home screen' : 'add ' + b.app.title + ' to the home screen') + '  ·  Back to cancel');
+  note(on ? 'OK to remove from the home screen' : 'OK to add to the home screen');
 }
 function disarm() { if (!armed) return; armed.classList.remove('armed', 'off'); armed = null; swallow = false; note(); }
 function confirmArmed() {
   var a = armed.app, on = !onHome(a, prefs.homeApps);
   disarm(); putOnHome(a.id, on); drawCatalogue(catalogue); refreshLibrary();
-  note(a.title + (on ? ' is on the home screen' : ' is off the home screen'), 4000);
+  note(on ? 'Added' : 'Removed', 2500);
 }
 function refreshLibrary() {
   if (panel !== 'library') return;
@@ -1155,7 +1160,7 @@ function toast(text, ms) {
 }
 $('plus').innerHTML = ICON.plus + '<span>Add Apps</span>';
 $('plus').onclick = pickApp;
-$('bin').innerHTML = ICON.bin + '<span></span>';
+$('bin').innerHTML = ICON.bin;
 $('bin').onclick = takeOff;
 $('toPhotos').innerHTML = ICON.photos;
 $('toSettings').innerHTML = ICON.gear;

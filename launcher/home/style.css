@@ -87,24 +87,26 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 .glyph-store { background: linear-gradient(#4a5568, #2b3342) !important; }
 
 /* Editing the row: what the keys do, in words above it, and the buttons in the place of the inputs. */
-#hint { position: absolute; top: -56px; left: 88px; line-height: 36px; font-size: 27px; white-space: pre; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); opacity: 0; transition: opacity .25s ease; }
-#hint.shown { opacity: 1; }
-.lift-l.lifted #hint { color: #1d1d1f; text-shadow: none; }
+#hint { position: absolute; top: -52px; left: 0; right: 0; line-height: 30px; font-size: 22px; text-align: center; white-space: pre; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); opacity: 0; transition: opacity .25s ease; }
+#hint.shown { opacity: .6; }
+.lift-c.lifted #hint { color: #1d1d1f; text-shadow: none; }
 #inputStrip, #dock .round { transition: transform .25s var(--spring), opacity .2s ease; }
 .editing #inputStrip, .editing #dock .round { opacity: 0; pointer-events: none; }
-#edit { position: absolute; top: 20px; left: 88px; display: flex; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-.editing #edit { opacity: 1; pointer-events: auto; }
-#bin { background: #e5342b; opacity: 0; transform: scale(.7); pointer-events: none; transition: transform .28s var(--spring), opacity .18s ease; }
-#bin svg { color: #fff; }
-.binning #bin { opacity: 1; transform: none; pointer-events: auto; }
-.binning #bin.focus { background: #ff3b30; color: #fff; transform: scale(1.06); box-shadow: 0 0 0 5px #fff; }
-.binning .app.moving i { box-shadow: 0 0 0 5px #ff3b30, 0 26px 50px rgba(0, 0, 0, .45); }
+#edit { position: absolute; top: 20px; left: 0; right: 0; height: 84px; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.editing #edit { opacity: 1; }
+.editing #plus { pointer-events: auto; }
+#plus { position: absolute; top: 0; right: 88px; margin: 0; }
+/* A quiet trash can that keeps under the app that is picked up, and glows red only while it is selected. */
+#bin { position: absolute; top: 6px; left: -36px; width: 72px; height: 72px; padding: 19px; border-radius: 50%; color: rgba(255,255,255,.7); background: rgba(255,255,255,.13); opacity: 0; transform: translateX(var(--x)) scale(.7); pointer-events: none; transition: transform .3s var(--ease), opacity .18s ease; }
+#bin svg { display: block; width: 34px; height: 34px; }
+.binning #bin { opacity: 1; transform: translateX(var(--x)); pointer-events: auto; }
+.binning #bin.focus { transform: translateX(var(--x)) scale(1.08); color: #ff8d84; background: rgba(255, 80, 70, .3); box-shadow: 0 0 0 2px rgba(255, 122, 112, .85), 0 0 34px rgba(255, 69, 58, .6); }
 
 /* All Apps */
 #library { top: 0; right: 0; bottom: 0; left: 0; border-radius: 0; box-shadow: none; transform: translateY(80px); }
 #library header { display: flex; align-items: center; height: 124px; padding: 60px 88px 0; }
-#library .note { color: rgba(255,255,255,.62); }
-#sort { display: flex; }
+#libNote { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font-size: 22px; white-space: pre; opacity: .7; pointer-events: none; }
+#sort { display: flex; margin-left: auto; }
 #sort.away { visibility: hidden; }
 #sort .input { height: 60px; margin: 0 0 0 14px; padding: 0 28px; font-size: 25px; }
 #sort .input.on:not(.focus) { background: rgba(255,255,255,.3); }
@@ -114,12 +116,11 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 #lib .app { height: 226px; }
 #lib h2 { width: 100%; height: 54px; font-size: 28px; font-weight: 600; color: rgba(255,255,255,.62); }
 /* Holding OK on an app puts one button in the place of its name. */
-.act { display: none; align-items: center; justify-content: center; height: 48px; margin-top: 16px; border-radius: 24px; background: #fff; color: #1d1d1f; font-size: 23px; white-space: nowrap; animation: pop .28s var(--spring); }
-.act svg { width: 26px; height: 26px; margin-right: 8px; }
-.act.red { background: #ff3b30; color: #fff; }
-.armed .act { display: flex; }
+.act { display: none; width: 52px; height: 52px; margin: 16px auto 0; padding: 13px; border-radius: 50%; background: rgba(255,255,255,.22); box-shadow: 0 0 0 3px rgba(255,255,255,.9); animation: pop .28s var(--spring); }
+.act svg { display: block; width: 26px; height: 26px; }
+.act.red { color: #ff8d84; background: rgba(255, 80, 70, .3); box-shadow: 0 0 0 2px rgba(255, 122, 112, .85), 0 0 34px rgba(255, 69, 58, .6); }
+.armed .act { display: block; }
 .armed b { display: none !important; }
-.armed.off i { box-shadow: 0 0 0 5px #ff3b30 !important; }
 @keyframes pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 
 /* Inputs */

@@ -127,8 +127,8 @@ receives the city you type and its coordinates.
 ## Apps
 
 **On the home row**, hold **OK** on an app until it lifts. **Left** and **Right** move it, **OK** puts it down, and **Back** puts it
-back where it was. **Down** brings up a red **Remove** button, and only **OK** on that takes the app off the row. Beside it,
-**Add Apps** lists what isn't on the row yet; the app you choose lands next to the one you were holding, ready to be moved.
+back where it was. **Down** goes to the trash can under the app, and only **OK** on that takes the app off the row.
+**Add Apps**, to the right of it, lists what isn't on the row yet; the app you choose lands next to the one you were holding, ready to be moved.
 With a pointer, hold the click, point to the new place and click again.
 
 **All Apps**, the card at the end of the row, has every app on the TV, sorted by name or with the home row's first. **OK** opens

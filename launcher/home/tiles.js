@@ -18,7 +18,7 @@ var ICON = {
   screen: svg('<path fill-rule="evenodd" d="M5 6h22a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zm.500 3.500v11h21v-11z"/><rect x="10" y="25.500" width="12" height="2.500" rx="1.200"/>'),
   grid: svg('<rect x="4" y="4" width="10.500" height="10.500" rx="3"/><rect x="17.500" y="4" width="10.500" height="10.500" rx="3"/><rect x="4" y="17.500" width="10.500" height="10.500" rx="3"/><rect x="17.500" y="17.500" width="10.500" height="10.500" rx="3"/>'),
   plus: svg('<path d="M16 6v20M6 16h20" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/>'),
-  bin: svg('<path d="M5 9h22M12.500 9V6.500a1.500 1.500 0 0 1 1.500-1.500h4a1.500 1.500 0 0 1 1.500 1.500V9M8 9l1.200 16a2 2 0 0 0 2 1.900h9.600a2 2 0 0 0 2-1.900L24 9M13.300 14l.4 8M18.700 14l-.4 8" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>'),
+  bin: svg('<path d="M5 9h22M12.500 9V6.500a1.500 1.500 0 0 1 1.500-1.500h4a1.500 1.500 0 0 1 1.500 1.500V9M8 9l1.200 16a2 2 0 0 0 2 1.900h9.600a2 2 0 0 0 2-1.900L24 9M13.300 14l.4 8M18.700 14l-.4 8" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/>'),
   store: svg('<path d="M7.500 11h17l1.300 14.300a2 2 0 0 1-2 2.200H8.200a2 2 0 0 1-2-2.200zM11.500 11V9a4.500 4.500 0 0 1 9 0v2M16 15v7.500M12.700 19.500l3.300 3.300 3.300-3.300" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>'),
   hdmi: svg('<path d="M4 9h24a2 2 0 0 1 2 2v6.500a2 2 0 0 1-.7 1.500l-4.600 4a2 2 0 0 1-1.300.5H8.600a2 2 0 0 1-1.300-.5l-4.600-4a2 2 0 0 1-.7-1.500V11a2 2 0 0 1 2-2zm4.500 4.500v3h15v-3z" fill-rule="evenodd"/>')
 };
