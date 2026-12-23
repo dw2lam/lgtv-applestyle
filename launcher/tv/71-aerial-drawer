@@ -1,0 +1,86 @@
+#!/bin/sh
+# webosbrew boot hook for the Aerial drawer: apps and inputs over whatever is on, opened by the Input button.
+#   71-aerial-drawer            start it (also at every boot)
+#   71-aerial-drawer remove     give the Input button back to LG and delete the drawer
+#
+# webOS 10 and earlier: the drawer is an app of its own, and Glasshouse's Remote Keys has the Input button open it.
+# webOS 11: the button always opens LG's input picker, so the drawer's folder is mounted over that app's. LG's
+# files are not changed, and a restart without this file brings LG's picker back.
+#
+# It also answers the drawer, on this TV only, with a small picture of what is on (for the blur behind it),
+# and loads it again after each use, so that the next press shows it at once.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
+APP=/var/lib/webosbrew/aerial-drawer
+OWN=com.aerial.drawer
+LG=com.webos.app.quickinputpicker
+PICKER=/usr/palm/applications/$LG
+PORT=8791
+RUN=/tmp/aerial-drawer
+SELF=/var/lib/webosbrew/init.d/71-aerial-drawer
+
+ask() { luna-send -n 1 "luna://$1" "$2" 2>/dev/null | tr -d '\n '; }
+sam=com.webos.applicationManager
+id() { if [ -f "$PICKER/appinfo.json" ]; then echo $LG; else echo $OWN; fi; }
+preload() { ask $sam/launch "{\"id\":\"$(id)\",\"preload\":\"full\"}" >/dev/null; }
+running() { ask $sam/running '{}' | grep -q "\"id\":\"$(id)\""; }
+
+# One request from the drawer.
+if [ "$1" = answer ]; then
+  read -r verb path _
+  host=; while read -r line; do line="${line%$(printf '\r')}"; [ -n "$line" ] || break; case "$line" in [Hh]ost:*) host="${line#*: }" ;; esac; done
+  if [ "$verb" = GET ] && [ "$host" = "127.0.0.1:$PORT" ]; then
+    case "$path" in
+      /behind*)
+        f=$RUN.$$.jpg
+        ask com.webos.service.capture/executeOneShot "{\"path\":\"$f\",\"method\":\"DISPLAY\",\"width\":240,\"height\":136,\"format\":\"JPEG\"}" >/dev/null
+        if [ -s "$f" ]; then
+          printf 'HTTP/1.0 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\nCache-Control: no-store\r\n\r\n' "$(wc -c < "$f")"
+          cat "$f"; rm -f "$f"; exit 0
+        fi ;;
+      /closed*)
+        printf 'HTTP/1.0 204 No Content\r\n\r\n'
+        (for _ in 1 2 3 4 5 6; do sleep 1; running || break; done; preload) </dev/null >/dev/null 2>&1 &
+        exit 0 ;;
+    esac
+  fi
+  printf 'HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n'; exit 0
+fi
+
+stop() { for f in "$RUN.keep" "$RUN.serve"; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; }
+mounted() { grep -q " $PICKER " /proc/mounts; }
+# Has the TV's app manager read one app's details again, without restarting it.
+reread() {
+  force=; grep -q '"forceBlockSystemApp"' /etc/palm/schemas/sam/applicationManager.blockSystemApp.schema 2>/dev/null && force=',"forceBlockSystemApp":false'
+  ask $sam/blockSystemApp "{\"id\":\"$LG\"$force}" >/dev/null
+  for _ in 1 2 3; do ask $sam/releaseBlockSystemApp "{\"id\":\"$LG\"}" | grep -q '"returnValue":true' && return 0; sleep 1; done
+  return 1
+}
+taken() { ask $sam/getAppInfo "{\"id\":\"$LG\"}" | grep -q '"type":"web"'; }
+give_back() { ask $sam/closeByAppId "{\"id\":\"$LG\"}" >/dev/null; umount "$PICKER" 2>/dev/null; reread; }
+
+stop
+if [ "$1" = remove ]; then
+  if mounted; then give_back; fi
+  curl -s -X POST -H 'Content-Type: application/json' -d '{"key":"input","action":"lg"}' http://127.0.0.1:8080/api/remotekeys >/dev/null
+  [ -d "/media/developer/apps/usr/palm/applications/$OWN" ] && sh /var/lib/tvweb/assets/dashboard-app/install-app.sh remove "$APP" >/dev/null 2>&1
+  rm -rf "$APP" "$SELF"
+  echo REMOVED; exit 0
+fi
+[ -f "$APP/index.html" ] || exit 0
+
+tcpsvd -c 4 127.0.0.1 $PORT "$SELF" answer </dev/null >/dev/null 2>&1 &
+echo $! > "$RUN.serve"
+(
+  if [ "$(id)" = $LG ] && ! mounted; then
+    n=0; until ask $sam/getAppInfo "{\"id\":\"$LG\"}" | grep -q '"returnValue":true' || [ $n -ge 30 ]; do sleep 2; n=$((n + 1)); done
+    mount --bind "$APP" "$PICKER" && reread
+    taken || { give_back; exit 0; }
+  fi
+  while true; do
+    ask com.webos.service.tvpower/power/getPowerState '{}' | grep -q '"state":"Active"' &&
+      ! running && preload
+    sleep 30
+  done
+) </dev/null >/dev/null 2>&1 &
+echo $! > "$RUN.keep"
+exit 0

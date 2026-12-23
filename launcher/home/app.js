@@ -2,15 +2,6 @@
 // Aerial: a photo wallpaper with the TV's apps and inputs one press away.
 // Runs as Glasshouse's custom launcher (window.Glasshouse); in a plain browser it shows an empty shelf.
 var PHOTOS = window.PHOTOS || [];
-// Already part of this launcher, so not worth a tile.
-var SKIP = ['com.aerial.home', 'com.gathin.tvhome', 'com.tvweb.home', 'com.webos.app.home',
-  'com.webos.app.notificationcenter', 'com.webos.app.voice'];
-// Streaming first; everything else follows in the order set on Glasshouse's dashboard.
-var FIRST = ['netflix', 'youtube.leanback.v4', 'com.disney.disneyplus-prod', 'amazon', 'com.wbd.stream', 'hulu',
-  'com.peacock.tv', 'com.apple.appletv', 'youtube.leanback.ytv.v1'];
-// Tiles ahead of the streaming apps' tail: AirPlay, then this launcher's own weather.
-var AIRPLAY = 'airplay', WEATHER = { id: 'weather', title: 'Weather' };
-
 var GH = window.Glasshouse;
 var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
@@ -41,21 +32,18 @@ function loadPrefs() {
 }
 
 /* ---------- Icons ---------- */
-function svg(body) { return '<svg viewBox="0 0 32 32" fill="currentColor">' + body + '</svg>'; }
 var teeth = [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) {
   return '<rect x="13.4" y="1.5" width="5.2" height="7" rx="1.8" transform="rotate(' + a + ' 16 16)"/>';
 }).join('');
-var ICON = {
+Object.assign(ICON, {
   photos: svg('<path fill-rule="evenodd" d="M6 5h20a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zm.500 18.500h19L19 14l-5 6-3-3zM10 9.500a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z"/>'),
-  screen: svg('<path fill-rule="evenodd" d="M5 6h22a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zm.500 3.500v11h21v-11z"/><rect x="10" y="25.500" width="12" height="2.500" rx="1.200"/>'),
-  hdmi: svg('<path d="M4 9h24a2 2 0 0 1 2 2v6.500a2 2 0 0 1-.7 1.500l-4.600 4a2 2 0 0 1-1.300.5H8.600a2 2 0 0 1-1.300-.5l-4.600-4a2 2 0 0 1-.7-1.500V11a2 2 0 0 1 2-2zm4.500 4.500v3h15v-3z" fill-rule="evenodd"/>'),
   pin: svg('<path d="M11 3h10a1.500 1.500 0 0 1 0 3h-.800l.800 8 4 4.300a1.600 1.600 0 0 1-1.200 2.700h-6.300v8a1.500 1.500 0 0 1-3 0v-8H8.200A1.600 1.600 0 0 1 7 18.300L11 14l.800-8H11a1.500 1.500 0 0 1 0-3z"/>'),
   gear: svg(teeth + '<path fill-rule="evenodd" d="M16 5.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm0 6.300a4.200 4.200 0 1 1 0 8.400 4.200 4.200 0 0 1 0-8.400z"/>'),
   space: svg('<path d="M4 13h3.200v5.800h17.600V13H28v9H4z"/>'),
   delete: svg('<path fill-rule="evenodd" d="M11 6h16a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H11a3 3 0 0 1-2.300-1L1.500 16l7.200-9A3 3 0 0 1 11 6zm3.700 4.600L12.600 12.700 15.900 16l-3.300 3.300 2.100 2.100 3.300-3.300 3.300 3.300 2.100-2.100L20.100 16l3.300-3.300-2.100-2.100-3.300 3.300z"/>'),
   next: '<svg viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l7 7-7 7"/></svg>',
   updown: '<svg viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l6-6 6 6M3 18l6 6 6-6"/></svg>'
-};
+});
 var CLOUD = '<path d="M9.500 24a6 6 0 0 1-.6-12 8 8 0 0 1 15.200 1.600A5.300 5.300 0 0 1 23.500 24z"/>';
 var HIGH = '<g transform="translate(0 -5)">' + CLOUD + '</g>';
 var RAYS = [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) {
@@ -75,6 +63,17 @@ var SKY = {
   snow: svg(HIGH + '<g fill="#a8dcff"><circle cx="10" cy="24" r="1.700"/><circle cx="16" cy="27" r="1.700"/><circle cx="22" cy="24" r="1.700"/></g>'),
   storm: svg(HIGH + '<path fill="#ffcc00" d="M17.500 17.500l-5.500 7h3.500l-1.500 5.500 6-7.500h-3.500z"/>')
 };
+
+/* ---------- Work in slices ---------- */
+// Jobs run one at a time with a frame or two between them, so that drawing never holds up a movement.
+// Each queue has a name; starting it again drops what was left of it.
+var queues = {};
+function inSlices(name, jobs, gap) {
+  clearTimeout(queues[name]);
+  (function next() {
+    if (jobs.length) queues[name] = setTimeout(function () { jobs.shift()(); next(); }, gap || 30);
+  })();
+}
 
 /* ---------- Wallpaper ---------- */
 var layers = document.querySelectorAll('.photo');
@@ -97,9 +96,10 @@ function show(i, failures, since) {
   next.className = 'photo';
   next.style.zIndex = 1; old.style.zIndex = 0;
   next.shows = i;
-  img.onload = function () {
-    if (mine !== token) return;
-    next.className = 'photo ready';           // all but invisible, so it is decoded before the fade
+  // Everything slow comes before the fade: decoding the photo, then the blur for under the apps.
+  var waiting = 2, ready = function () {
+    if (mine !== token || --waiting) return;
+    next.className = 'photo ready';           // all but invisible, so it is on the graphics chip before the fade
     settleTimer = setTimeout(function () {
       next.className = 'photo on';
       front = 1 - front;
@@ -107,32 +107,38 @@ function show(i, failures, since) {
       dropTimer = setTimeout(function () { old.className = 'photo'; old.firstChild.removeAttribute('src'); }, 1300);
     }, 250);
   };
+  img.onload = function () {
+    if (mine !== token) return;
+    if (img.decode) img.decode().then(ready, ready); else ready();
+  };
   img.onerror = function () {
     failures = (failures || 0) + 1;
     if (mine === token && failures < PHOTOS.length) show(neighbour(1), failures);
   };
-  paintVeil(next, i);
+  paintVeil(next, i, ready);
   img.src = 'photos/' + PHOTOS[i].f;
 }
 // The blur under the apps: a small copy of the photo, mirrored past its lower edge, blurred and
 // darkened once. Blurring the live picture instead is far too slow for this TV.
-function paintVeil(layer, i) {
+function paintVeil(layer, i, done) {
   var im = new Image();
   im.onload = function () {
-    if (!tones[i]) tones[i] = readTone(im);
-    if (layer.shows !== i) return;
-    if (layer === layers[front]) applyTone(i);
-    var W = 480, H = 330, pad = 24;                     // a quarter of the lifted wallpaper's 1920 x 1320
-    var a = element('canvas'), b = element('canvas');
-    a.width = b.width = W + pad * 2; a.height = b.height = H + pad * 2;
-    var g = a.getContext('2d');
-    cover(g, im, W + pad * 2, 270 + pad);
-    g.save(); g.translate(0, (270 + pad) * 2); g.scale(1, -1); cover(g, im, W + pad * 2, 270 + pad); g.restore();
-    var f = b.getContext('2d');
-    f.filter = 'blur(11px)';
-    f.drawImage(a, 0, 0);
-    copy(layer.querySelector('.skirt'), 270, 60, false);
-    copy(layer.querySelector('.veil'), 175, 155, true);
+    var W = 480, H = 330, pad = 24, a = element('canvas'), b = element('canvas');      // a quarter of the lifted wallpaper's 1920 x 1320
+    var mine = function (job) { return function () { if (layer.shows === i) job(); }; };
+    inSlices('veil', [mine(function () {
+      if (!tones[i]) tones[i] = readTone(im);
+      if (layer === layers[front]) applyTone(i);
+    }), mine(function () {
+      a.width = b.width = W + pad * 2; a.height = b.height = H + pad * 2;
+      var g = a.getContext('2d');
+      cover(g, im, W + pad * 2, 270 + pad);
+      g.save(); g.translate(0, (270 + pad) * 2); g.scale(1, -1); cover(g, im, W + pad * 2, 270 + pad); g.restore();
+    }), mine(function () {
+      var f = b.getContext('2d');
+      f.filter = 'blur(11px)';
+      f.drawImage(a, 0, 0);
+    }), mine(function () { copy(layer.querySelector('.skirt'), 270, 60, false); }),
+    mine(function () { copy(layer.querySelector('.veil'), 175, 155, true); }), done]);
     function copy(c, top, height, fade) {
       c.width = W; c.height = height;
       var x = c.getContext('2d'), dark = x.createLinearGradient(0, 0, 0, height);
@@ -146,7 +152,7 @@ function paintVeil(layer, i) {
       x.fillStyle = m; x.fillRect(0, 0, W, height);
     }
   };
-  im.onerror = function () { im.onerror = null; im.src = 'photos/' + PHOTOS[i].f; };      // no thumbnail
+  im.onerror = function () { im.onerror = done; im.src = 'photos/' + PHOTOS[i].f; };      // no thumbnail
   im.src = 'thumbs/' + PHOTOS[i].f;
 }
 function cover(g, im, W, H) {
@@ -444,13 +450,15 @@ function loadWeather() {
 
 /* ---------- The moving sky ---------- */
 // Drawn once per kind of weather. Each layer repeats itself halfway, so sliding it by half never shows a seam.
-var skyNow = '';
+var skyNow = '', skyJobs = [];
 function layer(cls, w, h, seconds, draw) {
   var c = element('canvas', cls);
   c.width = w; c.height = h;
   if (seconds) c.style.animationDuration = seconds + 's';
-  draw(c.getContext('2d'), w, h);
-  $('sky').appendChild(c);
+  var g = c.getContext('2d'), jobs = [].concat(draw), box = element('div', 'layer');
+  jobs.forEach(function (job) { skyJobs.push(function () { job(g, w, h); }); });
+  skyJobs.push(function () { box.appendChild(c); $('sky').appendChild(box); });
+  skyJobs.push(function () { box.classList.add('on'); });
   return c;
 }
 function falling(count, seconds, dot) {
@@ -476,8 +484,8 @@ function snowfall(count, seconds, radius) {
   });
 }
 function clouds(count, top, height, seconds, rgb, alpha) {
-  var c = layer('drift', 960, 270, seconds, function (g, w, h) {
-    for (var i = 0; i < count; i++) {
+  var c = layer('drift', 960, 270, seconds, Array.apply(null, Array(count)).map(function (_, i) {
+    return function (g, w, h) {
       var cx = (i + Math.random() * .7) * w / 2 / count, cy = h * (.35 + Math.random() * .25), wide = 60 + Math.random() * 60;
       for (var k = 0; k < 14; k++) {
         var x = cx + (Math.random() - .5) * wide * 2, y = cy + (Math.random() - .35) * 44, rad = 26 + Math.random() * 36;
@@ -487,8 +495,8 @@ function clouds(count, top, height, seconds, rgb, alpha) {
           g.fillStyle = f; g.fillRect(at - rad, y - rad, rad * 2, rad * 2);
         });
       }
-    }
-  });
+    };
+  }));
   c.style.top = top + 'px'; c.style.height = height + 'px';
 }
 function stars(count, cls) {
@@ -504,13 +512,16 @@ var SKIES = {
   rainDay: '#36475a, #71828f', rainNight: '#0d1320, #2d384a', snowDay: '#4d6079, #8d9db0', snowNight: '#1a2236, #4a566f',
   fogDay: '#56626e, #8c969f', fogNight: '#20262f, #4c555f', stormDay: '#262c3b, #545c70', stormNight: '#0a0d18, #2a3044'
 };
+function skyMood(code) { var kind = skyFor(code, true); return { sun: 'clear', partsun: 'clear', cloud: 'cloud' }[kind] || kind; }
+function skyColour(code, day) { $('sky').style.background = 'linear-gradient(' + SKIES[skyMood(code) + (day ? 'Day' : 'Night')] + ')'; }
 function paintSky(code, day) {
-  var kind = skyFor(code, true), key = code + (day ? 'd' : 'n');
+  var key = code + (day ? 'd' : 'n');
   if (key === skyNow) return;
   clearSky();
   skyNow = key;
-  var mood = { sun: 'clear', partsun: 'clear', cloud: 'cloud' }[kind] || kind, light = day ? '255,255,255' : '132,146,176';
-  $('sky').style.background = 'linear-gradient(' + SKIES[mood + (day ? 'Day' : 'Night')] + ')';
+  setTimeout(function () { if (skyNow === key) inSlices('sky', skyJobs, 40); }, 450);      // once the page has arrived
+  var mood = skyMood(code), light = day ? '255,255,255' : '132,146,176';
+  skyColour(code, day);
   if (mood === 'clear') {
     if (day) $('sky').appendChild(element('div', 'sun'));
     else { stars(170, ''); stars(60, 'twinkle'); $('sky').appendChild(element('div', 'moon')); }
@@ -529,7 +540,7 @@ function paintSky(code, day) {
   if (mood === 'snow') { snowfall(150, 15, 1.3); snowfall(60, 9, 2.4); }
   if (mood === 'storm') $('sky').appendChild(element('div', 'flash'));
 }
-function clearSky() { skyNow = ''; $('sky').innerHTML = ''; }
+function clearSky() { skyNow = ''; skyJobs = []; clearTimeout(queues.sky); $('sky').innerHTML = ''; }
 
 /* ---------- Weather page ---------- */
 function showDays(on) {
@@ -545,13 +556,18 @@ function hourLabel(iso, minutes) {              // '2026-12-22T21:00', already i
   return (h % 12 || 12) + (minutes ? m : '') + (h < 12 ? ' AM' : ' PM');
 }
 function rain(p) { return p >= 10 ? Math.round(p / 5) * 5 + '%' : ''; }
+var fxDrawn = '';
 function drawForecast() {
   var ok = report && report.full && Date.now() - report.at < 2 * 3600000;
   $('fxBody').hidden = $('fxSwitch').hidden = !ok; $('fxNone').hidden = !!ok;
   $('fxNone').textContent = placed() || locating ? "Weather isn't available right now." : 'Choose a location to see its weather.';
   if (panel === 'forecast' && !ok && focused === $('fxSwitch')) focus($('fxWhere'));
-  paintSky(ok ? report.code : 0, ok ? report.day : false);
+  var code = ok ? report.code : 0, day = ok ? report.day : false;
+  paintSky(code, day);
   if (!ok) return;
+  var now = [report.at, metric(), prefs.h24, PLACE.name].join();
+  if (now === fxDrawn) return;                 // nothing on it has changed
+  fxDrawn = now;
   var d = report.full, c = d.current, H = d.hourly, D = d.daily;
   $('fxPlace').textContent = PLACE.name;
   $('fxTemp').textContent = degrees(c.temperature_2m);
@@ -583,24 +599,6 @@ function drawForecast() {
 
 /* ---------- Apps and inputs ---------- */
 var apps = [], inputs = [], seen = '', loadTimer;
-function element(tag, cls, text) {
-  var e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
-// Store icons are logos on a solid colour: carry that colour across the wide tile.
-function tint(tile, img) {
-  try {
-    var c = document.createElement('canvas'), g = c.getContext('2d'), w = img.naturalWidth, h = img.naturalHeight;
-    c.width = w; c.height = h;
-    g.drawImage(img, 0, 0);
-    var p = g.getImageData(3, h >> 1, 1, 1).data;
-    if (p[3] < 250) return;
-    tile.style.background = 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')';
-    img.style.width = img.style.height = '146px';
-  } catch (e) {}
-}
 function appTile(a) {
   var b = element('button', 'app'), tile = element('i', '', a.icon ? '' : a.title.charAt(0));
   if (a === WEATHER) {
@@ -622,19 +620,6 @@ function appTile(a) {
 // What is plugged into each HDMI port. Glasshouse knows the devices that speak HDMI-CEC; the TV also
 // hears the name many others send with their picture (consoles, computers), and says when a plug moves.
 var plugs = {}, plugWatch = null, plugTimer;
-function sourceName(d) {
-  function clean(v) { return typeof v === 'string' ? v.replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim() : ''; }
-  var name = clean(d.spdProductDescription), maker = clean(d.spdVendorName), type = clean(d.spdSourceDeviceInfo), m;
-  if (/^(unknown|none|null|n\/a|hdmi.*)$/i.test(name)) name = '';
-  if (/^(unknown|none|null|n\/a)$/i.test(maker)) maker = '';
-  var computer = /^PC/i.test(type);
-  if ((m = /^(?:PS|PlayStation) ?([345])\b(.*)$/i.exec(name))) return 'PlayStation ' + m[1] + m[2];
-  if (/^mac ?book/i.test(name)) return name.replace(/^mac ?book/i, 'MacBook');
-  if (/^apple/i.test(maker) && computer && !/mac/i.test(name)) return 'Mac';
-  if (computer && (!name || /gfx|graphics|radeon|geforce/i.test(name))) return 'PC';      // the graphics chip's name
-  if (name) return name;
-  return maker || { 'GAME': 'Game Console', 'BLU-RAY DISC': 'Blu-ray Player' }[type.toUpperCase()] || '';
-}
 function watchPlugs() {
   if (!window.PalmServiceBridge) return;
   plugWatch = new PalmServiceBridge();
@@ -654,17 +639,6 @@ function watchPlugs() {
     plugTimer = setTimeout(loadCatalogue, 3000);          // a CEC device introduces itself a moment later
   };
   plugWatch.call('luna://com.webos.service.eim/getAllInputStatus', JSON.stringify({ subscribe: true }));
-}
-// A name from CEC, or one the owner gave, comes first. The port is added only to tell twins apart.
-function nameInputs(list) {
-  var named = list.map(function (d) {
-    var p = d.port && plugs[d.port], plain = /^HDMI ?\d$/i.test(d.title);
-    return { id: d.id, port: d.port, title: plain && p && p.name || d.title, empty: !!d.port && (p ? p.empty : !!d.unused) };
-  });
-  named.forEach(function (d) {
-    d.label = d.port && named.some(function (o) { return o !== d && o.title === d.title; }) ? d.title + ' (HDMI ' + d.port + ')' : d.title;
-  });
-  return named;
 }
 function inputPill(d) {
   var b = element('button', d.empty ? 'input empty' : 'input');
@@ -689,14 +663,7 @@ function loadCatalogue() {
   });
 }
 function drawCatalogue(cat) {
-  var a = cat.apps.filter(function (x) {
-    return !x.hidden && SKIP.indexOf(x.id) < 0 && !/^com\.webos\.app\.(hdmi\d|livetv)/.test(x.id);
-  });
-  var streaming = FIRST.map(function (id) { return a.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
-  var airplay = a.filter(function (x) { return x.id === AIRPLAY; });
-  a = airplay.concat(WEATHER, streaming, a.filter(function (x) { return streaming.indexOf(x) < 0 && x.id !== AIRPLAY; }));
-  a = a.filter(function (x) { return !x.folder; }).concat(a.filter(function (x) { return x.folder; }));
-  var i = nameInputs(cat.inputs.filter(function (x) { return !x.hidden && !x.tuner && x.id !== AIRPLAY; }));
+  var a = orderApps(cat.apps, WEATHER), i = nameInputs(shownInputs(cat.inputs), plugs);
   var now = JSON.stringify([a, i]);
   if (now === seen) return;
   seen = now;
@@ -938,9 +905,20 @@ function focus(el, still) {
   var x = el.offsetLeft - track.firstChild.offsetLeft + el.offsetWidth / 2 - view / 2;
   track.style.transform = 'translateX(' + -Math.max(0, Math.min(total - view, x)) + 'px)';
 }
+// The apps are drawn before they are needed, and the photo browser's thumbnails put in place. No other panel is
+// kept drawn: each is another layer for the TV to carry, which made opening Settings rougher (measured on webOS 10).
+var warmTimer;
+function warmSoon() {                          // once the remote has been still for a moment, never during a movement
+  clearTimeout(warmTimer);
+  warmTimer = setTimeout(warm, 1300);
+}
+function warm() {
+  $('launcher').classList.toggle('warm', !panel && !asleep && !sleeping);
+  if (panel === 'launcher') buildThumbs();
+}
 function open(name, target) {
   if (name === 'browser' && !PHOTOS.length) return toast('No photos yet. Add some with tools/wallpapers.sh', 6000);
-  if (panel === 'forecast' && name !== 'forecast') setTimeout(function () { if (panel !== 'forecast') clearSky(); }, 500);
+  if (panel === 'forecast' && name !== 'forecast') setTimeout(function () { if (panel !== 'forecast') clearSky(); }, 900);
   panel = name;
   if (name) $('toast').classList.remove('shown');
   if (name === 'browser') buildThumbs();
@@ -949,6 +927,7 @@ function open(name, target) {
   PANELS.forEach(function (p) { $(p).classList.toggle('shown', p === name); });
   root.classList.toggle('open', !!name);
   root.classList.toggle('lifted', name === 'launcher' || name === 'browser');
+  warmSoon();
   focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : FORM[name] ? rowsOf(name)[0] : name === 'forecast' ? ($('fxSwitch').hidden ? $('fxWhere') : $('fxSwitch')) : null));
   touch();
 }
@@ -958,7 +937,7 @@ function openInputs() {
   else open('browser');
 }
 function touch() {
-  lastTouch = performance.now(); dim();
+  lastTouch = performance.now(); dim(); warmSoon();
   clearTimeout(idleTimer);
   if (panel && !asleep) idleTimer = setTimeout(function () { open(''); }, panel === 'forecast' ? 180000 : 45000);
 }

@@ -34,7 +34,7 @@ echo "### 2. declutter (uninstall junk, privacyAllOff, Minimal launcher)"
 # tv-push can exit non-zero when its 6s confirmation races the transfer even though the file
 # arrived; don't let set -e abort on that — verify the file is actually on the TV instead.
 bin/tv-push declutter.sh /tmp/declutter.sh || true
-bin/tvsh 'test -f /tmp/declutter.sh && echo ok' 5 | grep -q ok || { echo "declutter.sh did not reach the TV" >&2; exit 1; }
+bin/tvsh 'test -f /tmp/declutter.sh && echo ok' 5 | grep ok >/dev/null || { echo "declutter.sh did not reach the TV" >&2; exit 1; }
 bin/tvsh 'sh /tmp/declutter.sh > /tmp/declutter.log 2>&1 & echo started' 4
 for i in $(seq 1 12); do
   sleep 5
@@ -47,7 +47,10 @@ bin/tvsh 'echo "--- declutter results ---"; grep -E "uninstall|ok|choose|privacy
 echo "### 3. install YouTube AdFree (open-source webosbrew app; removes YouTube ads)"
 ./install-youtube.sh || echo "    (YouTube AdFree step failed — not fatal; rerun ./install-youtube.sh later)"
 
-echo "### 4. install the Aerial launcher"
+echo "### 4. switch off LG background services"
+./quiet.sh || echo "    (not fatal; rerun ./quiet.sh later)"
+
+echo "### 5. install the Aerial launcher"
 LAUNCHER_DIR="${LAUNCHER_DIR:-$(cd "$(dirname "$0")"/../launcher && pwd)}"
 if [ -x "$LAUNCHER_DIR/install.sh" ]; then
   ( cd "$LAUNCHER_DIR" && TV_HOST="$TV_HOST" ./install.sh )

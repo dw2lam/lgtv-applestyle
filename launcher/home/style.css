@@ -13,7 +13,7 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 
 /* Wallpaper. Its own layer, so the photos' stacking never rises above the interface.
    Opening the apps lifts it; the skirt fills the gap below, and the veil melts the photo into a blur. */
-#stage { background: linear-gradient(#1c2a4a, #54506f 45%, #9a6b6a 82%, #5b4250); position: fixed; top: 0; left: 0; width: 1920px; height: 1320px; z-index: 0; will-change: transform; transition: transform .55s var(--ease); }
+#stage { background: linear-gradient(#1c2a4a, #54506f 45%, #9a6b6a 82%, #5b4250); position: fixed; top: 0; left: 0; width: 1920px; height: 1320px; z-index: 0; will-change: transform; transition: transform .42s var(--ease); }
 .lifted #stage { transform: translateY(-240px); }
 #drift { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform-origin: 960px 540px; transition: transform 4s ease-in-out; }
 .photo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; }
@@ -21,11 +21,11 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 .photo.on { opacity: 1; transition: opacity 1.2s ease-in-out; }
 .photo img { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; object-fit: cover; }
 .skirt { position: absolute; top: 1079px; left: 0; width: 1920px; height: 241px; }
-.veil { position: absolute; top: 700px; left: 0; width: 1920px; height: 620px; opacity: 0; will-change: opacity; transition: opacity .4s ease; }
+.veil { position: absolute; top: 700px; left: 0; width: 1920px; height: 620px; opacity: 0; will-change: opacity; transition: opacity .32s ease; }
 .lifted .veil { opacity: 1; }
 
 /* Clock and weather */
-#ambient { position: fixed; top: 0; right: 0; bottom: 0; left: 0; will-change: transform; transition: transform .55s var(--ease), opacity .35s ease; }
+#ambient { position: fixed; top: 0; right: 0; bottom: 0; left: 0; will-change: transform; transition: transform .42s var(--ease), opacity .3s ease; }
 .lifted #ambient { transform: translateY(-392px); }
 .open:not(.lifted) #ambient, .bare:not(.open) #ambient { opacity: 0; }
 #scrims { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; transition: opacity .35s ease; }
@@ -50,8 +50,10 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
   background: linear-gradient(rgba(44, 43, 47, .96), rgba(24, 23, 27, .97));
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
   opacity: 0; visibility: hidden; will-change: transform, opacity;
-  transition: transform .45s var(--ease), opacity .25s ease, visibility 0s .45s;
+  transition: transform .35s var(--ease), opacity .2s ease, visibility 0s .35s;
 }
+/* Drawn ahead of time, so that opening it only has to move it. All but invisible, or it wouldn't be drawn. */
+.panel.warm:not(.shown) { opacity: .001; visibility: visible; pointer-events: none; }
 .panel.shown { opacity: 1; visibility: visible; transform: none !important; transition-delay: 0s; }
 .sheet { left: 0; right: 0; bottom: 0; border-radius: 0; background: none; box-shadow: none; transform: translateY(300px); }
 .sheet header { display: flex; align-items: center; height: 72px; padding: 0 88px; }
@@ -60,7 +62,7 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 .round svg { display: block; width: 32px; height: 32px; }
 .round.focus { background: #fff; color: #1d1d1f; transform: scale(1.14); }
 .strip { overflow: hidden; padding: 28px 88px 0; }
-.track { display: flex; transition: transform .4s var(--ease); }
+.track { display: flex; transition: transform .32s var(--ease); }
 
 /* Apps */
 .app { flex: none; width: 260px; margin-right: 28px; text-align: center; }
@@ -107,7 +109,7 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 .view { height: 918px; padding: 0 40px; overflow: hidden; border-radius: 0 0 48px 48px; }
 #plan { margin: 6px 64px 0; line-height: 30px; white-space: nowrap; font-size: 24px; color: rgba(255,255,255,.62); }
 #standby .view { height: 870px; margin-top: 12px; }
-.form { position: relative; transition: transform .3s var(--ease); }
+.form { position: relative; transition: transform .25s var(--ease); }
 .row.idle:not(.focus) > * { opacity: .4; }
 .group-title { margin: 16px 24px 8px; font-size: 24px; color: rgba(255,255,255,.62); }
 .group { border-radius: 26px; background: rgba(255,255,255,.09); }
@@ -179,6 +181,8 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 /* The sky. Every moving layer is a small canvas drawn once, then slid by the compositor. */
 #sky { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 #sky canvas, #sky div { position: absolute; top: 0; left: 0; }
+#sky .layer { width: 1920px; height: 1080px; opacity: 0; transition: opacity 1s ease; }
+#sky .layer.on { opacity: 1; }
 .fall { width: 1920px; height: 2160px; animation: fall linear infinite; }
 .drift { width: 3840px; animation: drift linear infinite; }
 .still { width: 1920px; height: 1080px; }

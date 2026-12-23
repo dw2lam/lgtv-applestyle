@@ -19,6 +19,7 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 **The launcher ("Aerial")**
 - **Wallpaper first.** One photo fills the screen, with the clock and weather over it.
 - **Apps on demand.** Press **Home** or **Up** for your apps and inputs. The wallpaper slides up and melts into a blur behind them.
+- **The same drawer over any app.** Press **Input** while something is on: a compact sheet slides up with your apps and inputs, and what you were watching keeps playing, blurred behind it.
 - **Inputs named after what's plugged in.** A console or computer shows up as "PlayStation 5" or "MacBook Pro" when it tells the TV its name (see [Inputs](#inputs)).
 - **Weather for your city.** Search for it on the TV. The Weather page has a moving sky, the next hours and an 8‑day forecast.
 - **Always On.** When nobody is using the TV it shows the wallpaper. LG's screen saver and automatic power‑off stay off.
@@ -30,6 +31,7 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 
 **The setup kit**
 - **Declutter** through [Glasshouse](https://github.com/rorygallagher2024/glasshouse): uninstalls LG's games, promotions and ad channels, turns off ads, telemetry and tracking consents, and removes promotional apps LG pushes later.
+- **Less in the background**: switches off LG services this setup has no use for, and stops LG loading its channels, browser and Prime Video ahead of time (see [Background services](#background-services)).
 - **Ad‑free YouTube**: installs [YouTube AdFree](https://github.com/webosbrew/youtube-webos), with SponsorBlock, and stops apps updating themselves so it stays installed.
 - One script, `setup/setup.sh`, runs all of it on an already rooted TV.
 
@@ -44,8 +46,9 @@ An LG TV, once [rooted](https://github.com/slatinsky/manifestbro) and running th
 This repo is that web app (the launcher) plus the scripts that drive the API.
 
 ```
-launcher/   the Aerial home screen (web app served by Glasshouse as the "own" home)
-setup/      declutter + YouTube AdFree, and setup.sh that runs everything
+launcher/   the Aerial home screen (web app served by Glasshouse as the "own" home),
+            and in drawer/ the sheet that the Input button opens over other apps
+setup/      declutter, quiet, YouTube AdFree, and setup.sh that runs everything
 tools/      wallpapers.sh — choose the wallpapers
 ```
 
@@ -80,8 +83,9 @@ whether python3 may accept incoming connections, allow it: the TV downloads its 
 
 Already set up and just changing wallpapers or the launcher? Skip to:
 ```bash
-cd launcher && TV_HOST=192.168.1.50 ./install.sh     # deploy launcher + Always On
+cd launcher && TV_HOST=192.168.1.50 ./install.sh     # deploy launcher + Always On + the Input drawer
 cd launcher && TV_HOST=192.168.1.50 ./ship.sh        # push just the files after an edit
+cd launcher && TV_HOST=192.168.1.50 ./drawer.sh      # the same for the drawer
 ```
 
 ---
@@ -130,6 +134,34 @@ Each input button shows the best name the TV has for that port:
 
 The buttons update when you plug something in. Ports with nothing plugged in are dimmed.
 
+### The Input button
+
+**Input** opens the drawer over whatever is on. Press it again for the next input, or use the arrows; **OK** opens, **Back**
+closes, and it goes away by itself after 10 seconds. The green dot marks the input you are on.
+
+- **Up to webOS 10** the drawer is an app of its own, and Glasshouse's Remote Keys gives it the button.
+- **On webOS 11** the button always opens LG's input picker, so the drawer is mounted over that app's folder at each start. LG's files are not changed.
+- The glass is a small still picture of the screen, taken as the drawer opens, blurred, and deleted at once. It never leaves the TV. Protected films come out black, which leaves plain dark glass.
+- It stays loaded so that it opens at once, which takes about 25 MB of memory.
+- Tried on webOS 10.3.1 and 11.2.0.
+
+---
+
+## Background services
+
+`setup/quiet.sh` leaves the TV more memory for what is on screen. Each change goes through Glasshouse, which keeps it after a restart.
+
+| Off | What goes with it |
+|---|---|
+| `contentminer` | Recognising what you watch, for ads |
+| `nudge` | LG's tips and offers |
+| `remotelogger`, `servicelogger` | Logs of the apps and consoles you use |
+| `mycar` | Car status in LG's Home Hub |
+| `camera` | Webcams plugged in over USB |
+| LG Channels, web browser, membership and Prime Video loaded ahead of time | They still open, a few seconds slower the first time |
+
+YouTube, Netflix, AirPlay, voice search and the LG account are left alone. Switch everything back with `TV_HOST=<ip> ./setup/quiet.sh undo`.
+
 ---
 
 ## Remote controls
@@ -142,6 +174,7 @@ The buttons update when you plug something in. Ports with nothing plugged in are
 | **Left / Right** | Previous or next photo | Moves along the row |
 | **Pause / Play** | Keeps this photo; lets photos change again | The same |
 | **Back** | | Goes back |
+| **Input** | Opens the [drawer](#the-input-button), here and over any app | The same |
 
 You can change what Home and Down do in Settings, the gear button beside the inputs.
 
@@ -199,6 +232,8 @@ remote button inside YouTube for its ad‑block / SponsorBlock settings.
 
 - **LG's screen saver and automatic power‑off:** turn off Always On in Settings → Standby and Sleep. They come back within 15 seconds.
 - **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; turn Always On and Sleep at Night off first, then delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart.
+- **The Input button:** `cd launcher && TV_HOST=<ip> ./drawer.sh remove` gives it back to LG.
+- **Background services:** `TV_HOST=<ip> ./setup/quiet.sh undo`.
 - **Removed apps:** reinstall them from LG's Content Store. Hidden ones can be shown again on the dashboard.
 - **YouTube AdFree → stock:** `dev/remove` `youtube.leanback.v4`, then reinstall from the Content Store.
 - **Glasshouse / root:** uninstall Glasshouse via the Homebrew Channel; rooting is left in place.
