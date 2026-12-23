@@ -7,7 +7,7 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { appOrder: [], homeApps: {}, appSort: 'name', alwaysOn: true, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
+var prefs = { offAfter: '0', sleepTimer: '0', sleepAt: 0, appOrder: [], homeApps: {}, appSort: 'name', alwaysOn: false, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
   homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
@@ -904,6 +904,8 @@ var IDLE = [['5', 'After 5 minutes'], ['10', 'After 10 minutes'], ['20', 'After 
 var HOURS = [];
 for (var hour = 0; hour < 24; hour++) HOURS.push([String(hour), (hour % 12 || 12) + (hour < 12 ? ' AM' : ' PM')]);
 var CHOICES = { interval: INTERVALS, idleReturn: IDLE, dimFrom: [['sunset', 'Sunset'], ['sunset1', '1 hour after sunset'], ['sunset2', '2 hours after sunset']].concat(HOURS), sleepFrom: HOURS, wakeAt: HOURS, nightAfter: [['60', '1 minute'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
+  offAfter: [['0', 'TV Default'], ['15', '15 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['120', '2 hours'], ['240', '4 hours']],
+  sleepTimer: [['0', 'Off'], ['15', '15 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours']],
   dimTo: [['75', '75%'], ['50', '50%'], ['25', '25%'], ['10', '10%']], sleepShow: [['photos', 'Dark Photos'], ['off', 'Screen Off']], sleepLevel: [['45', 'Brighter'], ['28', 'Dark'], ['14', 'Darkest']],
   sleepEvery: [['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
   sleepBacklight: [['keep', 'Unchanged'], ['50', '50%'], ['25', '25%'], ['10', '10%'], ['0', 'Lowest']],
@@ -917,7 +919,8 @@ var FORM = { settings: [
   ['Clock and Weather', [['clock', 'Show Clock', applyWidgets], ['h24', '24-Hour Time', tick],
     ['weather', 'Show Weather', loadWeather], ['city', 'Weather Location', function () { openPlaces('settings'); }], ['units', 'Temperature', drawWeather]]]
 ], standby: [
-  ['When Nobody Is Using the TV', [['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'],
+  ['Sleep Timer', [['sleepTimer', 'Turn Off In', startTimer]]],
+  ['When Nobody Is Using the TV', [['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'], ['offAfter', 'Turn Off After'],
     ['saverInfo', 'Show Clock and Weather', applyWidgets], ['nightAfter', 'Dim and Sleep After']]],
   ['Dim', [['nightDim', 'Dim at Night', drawRows], ['dimFrom', 'Dim From'], ['dimTo', 'Dim To']]],
   ['Sleep', [['nightSleep', 'Sleep at Night', drawRows], ['sleepFrom', 'Sleep From'], ['sleepShow', 'While Asleep', drawRows],
@@ -938,16 +941,20 @@ function drawPlan() {
   if (dims && !(sleeps && within(+prefs.sleepFrom, +prefs.wakeAt, start))) parts.push('Dims ' + at(start));
   if (sleeps) parts.push((prefs.sleepShow === 'off' ? 'Screen off ' : 'Sleeps ') + at(+prefs.sleepFrom));
   if (parts.length) parts.push('Wakes ' + at(+prefs.wakeAt));
-  $('plan').textContent = parts.length ? parts.join('  ·  ') : 'Stays bright all night';
+  var end = new Date(prefs.sleepAt * 1000);
+  $('plan').textContent = prefs.sleepTimer !== '0' ? 'Turns off at ' + at(end.getHours() + end.getMinutes() / 60) : parts.length ? parts.join('  ·  ') : 'Stays bright all night';
 }
+// The helper on the TV switches it off at this time (in seconds), and then clears both.
+function startTimer() { setPref('sleepAt', prefs.sleepTimer === '0' ? 0 : Math.round(Date.now() / 1000) + prefs.sleepTimer * 60); }
 // Rows that do nothing while another setting is off.
 function pointless(key) {
   if (key === 'interval' || key === 'shuffle') return prefs.keep;
   if (key === 'idleReturn') return !prefs.alwaysOn;
+  if (key === 'offAfter') return prefs.alwaysOn;
   if (key === 'dimFrom' || key === 'dimTo') return !prefs.nightDim;
   if (key === 'wakeAt' || key === 'nightAfter') return !prefs.nightDim && !prefs.nightSleep;
   if (key === 'sleepFrom' || key === 'sleepShow') return !prefs.nightSleep;
-  return /^sleep/.test(key) && (!prefs.nightSleep || prefs.sleepShow === 'off');
+  return /^sleep(?!Timer)/.test(key) && (!prefs.nightSleep || prefs.sleepShow === 'off');
 }
 function choice(key) {
   for (var i = 0; i < CHOICES[key].length; i++) if (CHOICES[key][i][0] === prefs[key]) return i;

@@ -1,8 +1,8 @@
 #!/bin/sh
-# webosbrew boot hook for the Aerial launcher. It does three things, all set in the launcher's Settings:
+# webosbrew boot hook for the Aerial launcher. It does four things, all set in the launcher's Settings:
 #
-# 1. Always On: the TV's own automatic power-offs and screen saver are switched off while it is on
-#    (the default), and put back on when it is off.
+# 1. Always On (off by default): the TV's own automatic power-offs and screen saver are switched off while
+#    it is on, and put back on when it is turned off. If it was never on, they are left as they are.
 # 2. Return to Wallpaper: with Always On, an app left alone for 10 minutes (the default) gives way to
 #    the wallpaper.
 #    "Left alone" means no button pressed AND nothing playing: no video or music, and no picture from
@@ -13,6 +13,8 @@
 # 3. Sleep at Night: while the launcher sleeps, the backlight is lowered or the screen switched off.
 #    The backlight's own level is saved first, and put back when the TV wakes, another app opens or
 #    this starts again after a power cut.
+# 4. Turning the TV off: when nobody has used it for as long as chosen in Turn Off After (only with Always On
+#    off), or when the Sleep Timer runs out. A notice comes a minute before; any button then keeps it on.
 #
 # To uninstall: turn Always On and Sleep at Night off, wait 15 s, delete this file, restart.
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
@@ -20,6 +22,7 @@ STATE=/var/lib/tvweb/home-launcher/state/own.json
 RUN=/tmp/aerial-always-on
 PIDF=$RUN.pid; PRESSED=$RUN.pressed; LOG=$RUN.log
 SAVED=/var/lib/webosbrew/aerial-always-on.backlight
+CHANGED=/var/lib/webosbrew/aerial-always-on.changed      # there while the TV's own settings are switched off
 EVERY=${EVERY:-15}
 
 [ -f "$PIDF" ] && kill "$(cat "$PIDF")" 2>/dev/null
@@ -143,13 +146,15 @@ rest() {
 }
 
 always_on() {
-  want=off
-  grep -q '"alwaysOn" *: *false' "$STATE" 2>/dev/null && want=on
+  want=on
+  grep -q '"alwaysOn" *: *true' "$STATE" 2>/dev/null && want=off
   [ "$want" = "$last" ] && return
+  if [ "$want" = off ]; then : > "$CHANGED"; elif [ ! -f "$CHANGED" ]; then last=on; return; fi
   ask com.webos.settingsservice/setSystemSettings "{\"category\":\"time\",\"settings\":{\"noSignalAutoOff\":\"$want\",\"autoOff15Min\":\"$want\",\"autoOff2HourOnTimer\":\"$want\"}}" |
     grep -q '"returnValue": *true' && last=$want
   # Not every model has this one, so its answer doesn't matter.
   ask com.webos.settingsservice/setSystemSettings "{\"category\":\"general\",\"settings\":{\"screenSaverEnabled\":\"$want\"}}" >/dev/null
+  if [ "$last" = on ]; then rm -f "$CHANGED"; fi
 }
 
 # Resets the count (since) whenever the TV is in use, and brings the launcher forward once it runs out.
@@ -206,15 +211,57 @@ start_home() {
   ask com.webos.applicationManager/launch "{\"id\":\"$HOME_ID\",\"params\":{\"standby\":true}}" >/dev/null
 }
 
+number() { sed -n "s/.*\"$1\" *: *\"*\([0-9][0-9]*\).*/\1/p" "$STATE" 2>/dev/null | head -1; }
+notice() { ask com.webos.notification/createToast "{\"sourceId\":\"$HOME_ID\",\"message\":\"$1\"}" >/dev/null; }
+stop_timer() {
+  for kv in '"sleepTimer","value":"0"' '"sleepAt","value":0'; do
+    curl -s -m 5 -X POST -H 'Content-Type: application/json' -d "{\"key\":$kv}" http://127.0.0.1:8080/api/home/store >/dev/null
+  done
+  ended=$end; warned=
+}
+power_off() { say "$1: turning the TV off"; warned=; used=$t; ask com.webos.service.tvpower/power/powerOff '{"reason":"autoOff"}' >/dev/null; }
+# used: when somebody last used the TV, or it was last playing something. warned: what the notice was for, and since when.
+turn_off() {
+  t="$(now)"; gap=$((t - ${seen:-$t})); seen=$t
+  idle="$(number offAfter)"; idle=${idle:-0}; end="$(number sleepAt)"; end=${end:-0}
+  [ "$want" = on ] || idle=0
+  [ "$end" != "$ended" ] || end=0                         # already dealt with
+  if [ "$gap" -gt 120 ]; then used=$t; [ "$end" = 0 ] || stop_timer; return; fi      # the TV was off in between
+  if [ "$idle" = 0 ] && [ "$end" = 0 ]; then used=$t; warned=; return; fi
+  case "$(screen)" in
+    Active|ScreenOff|ScreenSaver) ;;
+    '') return ;;
+    *) used=$t; [ "$end" = 0 ] || stop_timer; return ;;    # already off
+  esac
+  p="$(cat "$PRESSED" 2>/dev/null)"; p=${p:-0}
+  if [ "$end" != 0 ]; then
+    left=$((end - $(date +%s)))
+    if [ "$left" -lt -120 ]; then stop_timer
+    elif [ "$warned" = timer ] && [ "$p" -gt "$since_notice" ]; then stop_timer; say 'sleep timer cancelled'; notice 'Sleep timer cancelled'
+    elif [ "$warned" != timer ] && [ "$left" -le 60 ]; then warned=timer; since_notice=$t; notice 'Sleep timer: turning off in 1 minute. Press any button to stay on.'
+    elif [ "$left" -le 0 ]; then stop_timer; power_off 'sleep timer'; return
+    fi
+  fi
+  [ "$idle" != 0 ] && [ "$p" != 0 ] || { used=$t; return; }
+  [ "$p" -gt "$used" ] && used=$p
+  playing "$(ask com.webos.applicationManager/getForegroundAppInfo '{}' | sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p')" && used=$t
+  quiet=$((t - used)); [ "$warned" = timer ] && return
+  if [ "$quiet" -lt $((idle * 60 - 60)) ]; then warned=
+  elif [ "$warned" != idle ]; then warned=idle; since_notice=$t; notice 'Nobody seems to be watching. Turning off in 1 minute. Press any button to stay on.'
+  elif [ $((t - since_notice)) -ge 55 ]; then power_off "nobody used it for $quiet s"
+  fi
+}
+
 (
   trap 'kill $listeners 2>/dev/null; exit 0' TERM
-  last=; was=; clicks=; flag=; dark=; begun=; empty=0; since="$(now)"; HOME_ID=
+  last=; was=; clicks=; flag=; dark=; begun=; empty=0; seen=; warned=; ended=0; since_notice=0; since="$(now)"; used=$since; HOME_ID=
   find_home; say "started, launcher is $HOME_ID"
   while true; do
     always_on
     watch_inputs
     start_home
     idle_return
+    turn_off
     night
     rest
   done

@@ -17,6 +17,8 @@ step "3/5 Starting on it at power-on"
 post /api/control '{"action":"homeAutoLaunch","value":true}' | has '"ok":true' || { echo "Couldn't set power-on."; exit 1; }
 step "4/5 Installing the Always On helper"
 H=/var/lib/webosbrew/init.d/70-aerial-always-on
+# Always On used to be on by default. Coming from that version, the TV's own settings are due back unless it was chosen.
+bin/tvsh "[ -f $H ] && ! grep -q aerial-always-on.changed $H && touch /var/lib/webosbrew/aerial-always-on.changed" 1 >/dev/null
 bin/tv-push tv/70-aerial-always-on $H.new >/dev/null
 bin/tvsh "mv $H.new $H && chmod 755 $H && $H; sleep 1; kill -0 \$(cat /tmp/aerial-always-on.pid) && echo HELPER-''RUNNING" 4 | has '^HELPER-RUNNING' || { echo "The helper didn't start."; exit 1; }
 step "5/5 Giving the Input button the drawer"

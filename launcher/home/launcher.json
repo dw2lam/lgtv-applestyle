@@ -141,8 +141,8 @@
       "key": "alwaysOn",
       "type": "toggle",
       "label": "Always On",
-      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: the TV's own screen saver and automatic power-off come back.",
-      "default": true
+      "help": "When nobody is using the TV, it shows the wallpaper, clock and weather, and never turns itself off. Off: the TV's own screen saver and automatic power-off work as usual.",
+      "default": false
     },
     {
       "key": "idleReturn",
@@ -174,6 +174,39 @@
         {
           "value": "0",
           "label": "Never"
+        }
+      ]
+    },
+    {
+      "key": "offAfter",
+      "type": "select",
+      "label": "Turn off after",
+      "help": "With Always On off, the TV switches itself off when nobody has touched it for this long and nothing is playing. A notice comes a minute before. TV Default leaves it to the TV's own settings.",
+      "default": "0",
+      "options": [
+        {
+          "value": "0",
+          "label": "TV Default"
+        },
+        {
+          "value": "15",
+          "label": "15 minutes"
+        },
+        {
+          "value": "30",
+          "label": "30 minutes"
+        },
+        {
+          "value": "60",
+          "label": "1 hour"
+        },
+        {
+          "value": "120",
+          "label": "2 hours"
+        },
+        {
+          "value": "240",
+          "label": "4 hours"
         }
       ]
     },

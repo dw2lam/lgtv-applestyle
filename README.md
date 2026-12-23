@@ -23,8 +23,9 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 - **The same drawer over any app.** Press **Input** while something is on: a compact sheet slides up with your apps and inputs, and what you were watching keeps playing, blurred behind it.
 - **Inputs named after what's plugged in.** A console or computer shows up as "PlayStation 5" or "MacBook Pro" when it tells the TV its name (see [Inputs](#inputs)).
 - **Weather for your city.** Search for it on the TV. The Weather page has a moving sky, the next hours and an 8‑day forecast.
-- **Always On.** When nobody is using the TV it shows the wallpaper. LG's screen saver and automatic power‑off stay off.
-- **Back to the wallpaper by itself.** An app or empty input left alone for 10 minutes gives way to the wallpaper. Anything still playing is left alone.
+- **Always On, if you want it.** Turn it on and the TV shows the wallpaper whenever nobody is using it, instead of LG's screen saver or switching itself off. It's off by default (see [Always On](#always-on-and-oled-tvs)).
+- **Turns itself off.** Choose how long the TV may sit unused before it switches off, or set a sleep timer for tonight (see [Turning off](#turning-off)).
+- **Back to the wallpaper by itself.** With Always On, an app or empty input left alone for 10 minutes gives way to the wallpaper. Anything still playing is left alone.
 - **Readable on any photo.** Text turns dark by itself where a photo is bright.
 - **Sleeps in stages at night.** It dims from an hour after sunset. From midnight to 9 AM it shows black versions of your photos that keep changing, with no clock or weather and the backlight turned down, or switches the screen off. Every part is adjustable (see [Night](#night)).
 - **Your photos, your pace.** Keep one photo or change it every 10 seconds to 1 week, and shift the picture to prevent burn‑in.
@@ -84,7 +85,7 @@ whether python3 may accept incoming connections, allow it: the TV downloads its 
 
 Already set up and just changing wallpapers or the launcher? Skip to:
 ```bash
-cd launcher && TV_HOST=192.168.1.50 ./install.sh     # deploy launcher + Always On + the Input drawer
+cd launcher && TV_HOST=192.168.1.50 ./install.sh     # deploy launcher + its helper + the Input drawer
 cd launcher && TV_HOST=192.168.1.50 ./ship.sh        # push just the files after an edit
 cd launcher && TV_HOST=192.168.1.50 ./drawer.sh      # the same for the drawer
 ```
@@ -221,10 +222,23 @@ If you don't want the TV lit all night, choose **Screen Off**. It is also the ki
 
 ---
 
+## Turning off
+
+Both are in Settings → Standby and Sleep, and a notice comes a minute before. Press any button then to keep the TV on.
+
+- **Turn Off After** switches the TV off once nobody has pressed a button for that long and nothing is playing: no video or
+  music, and no picture from an HDMI device. **TV Default** leaves it to LG's own settings. It does nothing while Always On is
+  on. It needs to have seen the remote used since the TV was last switched on at the wall or restarted.
+- **Sleep Timer** switches the TV off once, after 15 minutes to 3 hours, whatever is playing.
+
+---
+
 ## Always On and OLED TVs
 
-Always On is on by default, so **the TV won't switch itself off**. Use the remote's power button, or turn
-Always On off in Settings → Standby and Sleep to bring back LG's screen saver and automatic power‑off.
+Always On is off by default: LG's screen saver and automatic power‑off work as you have them set. They can come in before
+the launcher gets to dim or sleep at night. To keep the wallpaper up instead, turn on Always On in Settings → Standby and
+Sleep. From then on **the TV won't switch itself off**, so use the remote's power button. Turning Always On off again
+switches LG's screen saver and automatic power‑off back on.
 
 While Always On is on, an app nobody has touched for 10 minutes gives way to the wallpaper. Change the time, or choose
 Never, under **Return to Wallpaper** in Settings → Standby and Sleep. It stays out of the way while video or music is playing, or while an HDMI
@@ -233,7 +247,7 @@ that never reports its state may not give way. Live TV always stays. It needs to
 last switched on at the wall or restarted. After a power cut or restart, a TV that comes back on an empty input opens the wallpaper after about half a minute. What it did is logged on the TV in `/tmp/aerial-always-on.log`.
 
 On an OLED TV, leave **Shift to Prevent Burn‑In** on (the default) and let the photos change. For less risk,
-also turn off **Show Clock and Weather** in Standby and Sleep so that the clock and weather only appear with the apps, or turn Always On off.
+also turn off **Show Clock and Weather** in Standby and Sleep so that the clock and weather only appear with the apps, or leave Always On off.
 
 ---
 
@@ -249,7 +263,7 @@ remote button inside YouTube for its ad‑block / SponsorBlock settings.
 
 ## Undo
 
-- **LG's screen saver and automatic power‑off:** turn off Always On in Settings → Standby and Sleep. They come back within 15 seconds.
+- **LG's screen saver and automatic power‑off:** if you turned Always On on, turn it off in Settings → Standby and Sleep. They come back within 15 seconds.
 - **Launcher off:** in the Glasshouse dashboard (`http://<ip>:8080`, Home tab) choose a different home; turn Always On and Sleep at Night off first, then delete `/var/lib/webosbrew/init.d/70-aerial-always-on` and restart.
 - **The Input button:** `cd launcher && TV_HOST=<ip> ./drawer.sh remove` gives it back to LG.
 - **Background services:** `TV_HOST=<ip> ./setup/quiet.sh undo`.
