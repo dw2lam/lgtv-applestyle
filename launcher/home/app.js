@@ -7,7 +7,7 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { alwaysOn: true, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
+var prefs = { appOrder: [], homeApps: {}, alwaysOn: true, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
   homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
@@ -28,6 +28,7 @@ function loadPrefs() {
     }
     remember(); drawKeep(); drift(); applyWidgets(); schedule(); tick(); loadWeather();
     drawRows();
+    if (catalogue) drawCatalogue(catalogue);
   });
 }
 
@@ -613,7 +614,10 @@ function appTile(a) {
   }
   b.appendChild(tile);
   b.appendChild(element('b', '', a.title));
-  b.onclick = function () { if (a === WEATHER) open('forecast'); else launch('app', a.id, a.title); };
+  b.onclick = function () { if (dropped()) return; if (a === WEATHER) open('forecast'); else launch('app', a.id, a.title); };
+  b.onhold = function (pointer) { byPointer = pointer; lift(b); };
+  b.onmousedown = function () { hold(b, true); };
+  b.onmouseenter = function () { if (moving && byPointer) shift(apps.indexOf(b) - apps.indexOf(moving)); };
   b.key = 'app ' + a.id;
   return b;
 }
@@ -662,9 +666,11 @@ function loadCatalogue() {
     catalogue = cat; drawCatalogue(cat);
   });
 }
+function arranged(cat) { return [orderApps(cat.apps, WEATHER, prefs.appOrder, prefs.homeApps), nameInputs(shownInputs(cat.inputs), plugs)]; }
 function drawCatalogue(cat) {
-  var a = orderApps(cat.apps, WEATHER), i = nameInputs(shownInputs(cat.inputs), plugs);
-  var now = JSON.stringify([a, i]);
+  if (moving) return;                                                   // drawn again at the next change
+  var list = arranged(cat), a = list[0], i = list[1], now = JSON.stringify(list);
+  if (panel === 'library') { var at = focused && focused.key; buildLibrary(); if (focused && !focused.parentNode) focus(lib.filter(function (b) { return b.key === at; })[0] || lib[0]); }
   if (now === seen) return;
   seen = now;
   var key = focused && focused.key;
@@ -674,6 +680,97 @@ function drawCatalogue(cat) {
     focus(apps.concat(inputs).filter(function (b) { return b.key === key; })[0] || apps[0] || $('toPhotos'));
   }
 }
+// Hold OK (or the pointer) on an app to pick it up, move it with the arrows, OK to put it down. Back puts it back.
+var moving = null, held = null, holdTimer, byPointer = false, justLifted = false, orderBefore;
+function hold(b, pointer) {
+  if (moving) return;
+  held = b; clearTimeout(holdTimer);
+  holdTimer = setTimeout(function () { held = null; b.onhold(!!pointer); }, 550);
+}
+function letGo() { var b = held; held = null; clearTimeout(holdTimer); return b; }
+function lift(b) {
+  if (panel !== 'launcher' || apps.indexOf(b) < 0 || apps.length < 2) return;
+  orderBefore = apps.slice(); moving = b; justLifted = byPointer;
+  focus(b); b.classList.add('moving'); touch();
+  toast(byPointer ? 'Point to where it should go, then click' : 'Left and Right to move  ·  Down to remove  ·  OK when done', 600000);
+}
+function shift(d) {
+  var from = apps.indexOf(moving), to = Math.max(0, Math.min(apps.length - 1, from + d));
+  if (to === from) return;
+  glide(function () {
+    apps.splice(to, 0, apps.splice(from, 1)[0]);
+    $('apps').insertBefore(moving, apps[to + 1] || null);
+  });
+  justLifted = false;
+  if (!byPointer) focus(moving);
+}
+// Each tile that changes places glides there from where it was.
+function glide(change) {
+  var before = apps.slice(), was = before.map(function (b) { return b.offsetLeft; });
+  change();
+  before.forEach(function (b, i) {
+    var by = b.parentNode && was[i] - b.offsetLeft;
+    if (by && b.animate) b.animate([{ transform: 'translateX(' + by + 'px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+  });
+}
+function takeOff() {
+  var b = moving, i = apps.indexOf(b), id = b.key.slice(4), title = b.lastChild.textContent;
+  drop(true);
+  glide(function () { apps.splice(i, 1); $('apps').removeChild(b); });
+  putOnHome(id, false);
+  if (catalogue) seen = JSON.stringify(arranged(catalogue));
+  focus(apps[i] || apps[i - 1] || $('toApps'));
+  toast(title + ' is still in All Apps');
+}
+function putOnHome(id, on) {
+  var picked = {};
+  Object.keys(prefs.homeApps).forEach(function (k) { picked[k] = prefs.homeApps[k]; });
+  picked[id] = on;
+  if (on) setPref('appOrder', apps.map(function (b) { return b.key.slice(4); }).filter(function (x) { return x !== id; }).concat(id));      // at the end
+  setPref('homeApps', picked);
+}
+
+/* ---------- All Apps ---------- */
+var lib = [], libSeen = '', swallow = false, ACROSS = 6;
+function buildLibrary() {
+  if (!catalogue) return;
+  var list = realApps(catalogue.apps).concat(WEATHER).sort(function (a, b) { return a.title.localeCompare(b.title); }), now = JSON.stringify(list);
+  if (now !== libSeen) {
+    libSeen = now; $('lib').innerHTML = '';
+    lib = list.map(function (a) {
+      var b = appTile(a), badge = element('span', 'badge'), open = b.onclick;
+      badge.innerHTML = ICON.check; b.insertBefore(badge, b.lastChild);
+      b.app = a; b.key = 'lib ' + a.id; b.onmouseenter = null;
+      b.onclick = function () { letGo(); if (swallow) swallow = false; else open(); };
+      b.onhold = function (pointer) {
+        swallow = pointer;
+        var on = !onHome(a, prefs.homeApps);
+        putOnHome(a.id, on); drawCatalogue(catalogue);
+        b.classList.toggle('home', on); touch();
+        toast(on ? a.title + ' added to the home screen' : a.title + ' taken off the home screen');
+      };
+      $('lib').appendChild(b);
+      return b;
+    });
+  }
+  lib.forEach(function (b) { b.classList.toggle('home', onHome(b.app, prefs.homeApps)); });
+}
+function drop(keep) {
+  if (!moving) return;
+  moving.classList.remove('moving'); $('toast').classList.remove('shown');
+  if (!keep) { apps = orderBefore; apps.forEach(function (b) { $('apps').appendChild(b); }); }
+  var b = moving; moving = null; focus(b);
+  if (keep && apps.some(function (x, i) { return x !== orderBefore[i]; })) setPref('appOrder', apps.map(function (x) { return x.key.slice(4); }));
+  if (catalogue) { seen = JSON.stringify(arranged(catalogue)); }
+}
+// A click while an app is picked up puts it down. The first one is only the pointer letting go after the hold.
+function dropped() {
+  letGo();
+  if (!moving) return false;
+  if (justLifted) justLifted = false; else drop(true);
+  return true;
+}
+document.addEventListener('mouseup', function () { letGo(); });
 function launch(kind, id, title) {
   if (!GH) return;
   leaving = true;
@@ -887,7 +984,7 @@ function choose(city, place) {
 }
 
 /* ---------- Focus and panels ---------- */
-var PANELS = ['launcher', 'browser', 'settings', 'standby', 'forecast', 'places'];
+var PANELS = ['launcher', 'library', 'browser', 'settings', 'standby', 'forecast', 'places'];
 var panel = '', focused = null, idleTimer, toastTimer;
 function focus(el, still) {
   if (focused) focused.classList.remove('focus');
@@ -897,6 +994,10 @@ function focus(el, still) {
   if (!still && rows.indexOf(el) >= 0) {
     var form = el.parentNode.parentNode, room = form.parentNode.clientHeight - 40;
     form.style.transform = 'translateY(' + -Math.max(0, Math.min(form.offsetHeight - room, el.offsetTop + 30 - room / 2)) + 'px)';
+  }
+  if (el.parentNode.id === 'lib' && !still) {
+    var tall = $('lib').offsetHeight, most = Math.max(0, tall - 896);
+    $('lib').style.transform = 'translateY(' + -Math.max(0, Math.min(most, el.offsetTop - $('lib').offsetTop - 330)) + 'px)';
   }
   var track = el.parentNode;
   if (still || !track.classList.contains('track')) return;
@@ -914,21 +1015,23 @@ function warmSoon() {                          // once the remote has been still
 }
 function warm() {
   $('launcher').classList.toggle('warm', !panel && !asleep && !sleeping);
-  if (panel === 'launcher') buildThumbs();
+  if (panel === 'launcher') { buildThumbs(); buildLibrary(); }
 }
 function open(name, target) {
   if (name === 'browser' && !PHOTOS.length) return toast('No photos yet. Add some with tools/wallpapers.sh', 6000);
   if (panel === 'forecast' && name !== 'forecast') setTimeout(function () { if (panel !== 'forecast') clearSky(); }, 900);
+  drop(true);
   panel = name;
   if (name) $('toast').classList.remove('shown');
   if (name === 'browser') buildThumbs();
+  if (name === 'library') buildLibrary();
   if (name === 'standby') { drawPlan(); loadPowerOn(); }
   if (name === 'forecast') { showDays(false); drawForecast(); loadWeather(); }
   PANELS.forEach(function (p) { $(p).classList.toggle('shown', p === name); });
   root.classList.toggle('open', !!name);
   root.classList.toggle('lifted', name === 'launcher' || name === 'browser');
   warmSoon();
-  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : FORM[name] ? rowsOf(name)[0] : name === 'forecast' ? ($('fxSwitch').hidden ? $('fxWhere') : $('fxSwitch')) : null));
+  focus(target || (name === 'launcher' ? apps[0] || $('toPhotos') : name === 'browser' ? thumbs[current] : name === 'library' ? lib[0] : FORM[name] ? rowsOf(name)[0] : name === 'forecast' ? ($('fxSwitch').hidden ? $('fxWhere') : $('fxSwitch')) : null));
   touch();
 }
 // Down from the wallpaper: straight to the inputs.
@@ -942,6 +1045,7 @@ function touch() {
   if (panel && !asleep) idleTimer = setTimeout(function () { open(''); }, panel === 'forecast' ? 180000 : 45000);
 }
 function back() {
+  if (panel === 'library') return open('launcher', $('toApps'));
   if (panel === 'browser') open('launcher', $('toPhotos'));
   else if (panel === 'standby') open('settings', row('standby'));
   else if (panel === 'settings') open('launcher', $('toSettings'));
@@ -956,6 +1060,8 @@ function toast(text, ms) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { $('toast').classList.remove('shown'); }, ms || 2600);
 }
+$('toApps').innerHTML = ICON.grid;
+$('toApps').onclick = function () { open('library'); };
 $('toPhotos').innerHTML = ICON.photos;
 $('toSettings').innerHTML = ICON.gear;
 $('toPhotos').onclick = function () { open('browser'); };
@@ -965,8 +1071,9 @@ $('keep').onclick = function () { setKeep(!prefs.keep); };
 
 // The rows of the open panel, top to bottom.
 function grid() {
-  if (panel === 'launcher') return [apps, inputs.concat($('toPhotos'), $('toSettings'))].filter(function (r) { return r.length; });
+  if (panel === 'launcher') return [apps, inputs.concat($('toApps'), $('toPhotos'), $('toSettings'))].filter(function (r) { return r.length; });
   if (panel === 'browser') return [[$('keep')], thumbs];
+  if (panel === 'library') return lib.reduce(function (all, b, i) { if (i % ACROSS) all[all.length - 1].push(b); else all.push([b]); return all; }, []);
   if (panel === 'forecast') return [[$('fxSwitch'), $('fxWhere')].filter(function (b) { return !b.hidden; })];
   if (panel === 'places') return keyRows.concat(found.map(function (b) { return [b]; }));
   return rowsOf(panel).map(function (r) { return [r]; });
@@ -975,7 +1082,7 @@ function vertical(d) {
   if (panel === 'forecast') { if (d > 0) back(); return; }
   var g = grid(), y = 0;
   g.forEach(function (r, i) { if (r.indexOf(focused) >= 0) y = i; });
-  if (d > 0 && y === g.length - 1) { if (!FORM[panel] && panel !== 'places') open(''); return; }
+  if (d > 0 && y === g.length - 1) { if (!FORM[panel] && panel !== 'places' && panel !== 'library') open(''); return; }
   var row = g[y + d];
   if (!row) return;
   if (panel === 'browser' && row === thumbs) return focus(thumbs[current]);
@@ -997,6 +1104,11 @@ function horizontal(d) {
 
 var KEYS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'ok', 461: 'back', 27: 'back',
   415: 'play', 19: 'pause', 413: 'pause', 10252: 'toggle' };
+document.addEventListener('keyup', function (e) {
+  if (KEYS[e.keyCode] !== 'ok') return;
+  var b = letGo();
+  if (b && b === focused) b.click();
+});
 document.addEventListener('keydown', function (e) {
   // A keyboard plugged into the TV can type the city.
   if (panel === 'places' && (/^[a-z ]$/i.test(e.key) || e.keyCode === 8)) {
@@ -1008,6 +1120,9 @@ document.addEventListener('keydown', function (e) {
   e.preventDefault();
   if (e.repeat && (!panel || k === 'ok' || k === 'back')) return;
   touch();
+  if (k !== 'ok') letGo();
+  if (moving) return k === 'left' || k === 'right' ? shift(k === 'right' ? 1 : -1) : k === 'ok' || k === 'back' ? drop(k === 'ok') : k === 'down' ? takeOff() : undefined;
+  if (k === 'ok' && focused && focused.onhold) return hold(focused);      // opens when OK is let go
   if (k === 'back') return back();
   if (k === 'play' || k === 'pause') return setKeep(k === 'pause');
   if (k === 'toggle') return setKeep(!prefs.keep);

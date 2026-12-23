@@ -19,6 +19,7 @@ Swap in your own photos with one command (see [Wallpapers](#wallpapers)).
 **The launcher ("Aerial")**
 - **Wallpaper first.** One photo fills the screen, with the clock and weather over it.
 - **Apps on demand.** Press **Home** or **Up** for your apps and inputs. The wallpaper slides up and melts into a blur behind them.
+- **Your apps, your order.** Hold **OK** on an app to move it or take it off the home row. **All Apps**, the grid button beside the photos, lists everything on the TV (see [Apps](#apps)).
 - **The same drawer over any app.** Press **Input** while something is on: a compact sheet slides up with your apps and inputs, and what you were watching keeps playing, blurred behind it.
 - **Inputs named after what's plugged in.** A console or computer shows up as "PlayStation 5" or "MacBook Pro" when it tells the TV its name (see [Inputs](#inputs)).
 - **Weather for your city.** Search for it on the TV. The Weather page has a moving sky, the next hours and an 8‑day forecast.
@@ -123,6 +124,19 @@ receives the city you type and its coordinates.
 
 ---
 
+## Apps
+
+**On the home row**, hold **OK** on an app until it lifts. **Left** and **Right** move it, **OK** puts it down, **Back** puts it
+back where it was, and **Down** takes it off the row. With a pointer, hold the click, point to the new place and click again.
+
+**All Apps** lists every app on the TV. **OK** opens one. Hold **OK** to add it to the end of the home row, or to take it off;
+a check mark shows which ones are there. Taking an app off the row doesn't uninstall it.
+
+The drawer that the Input button opens shows the same apps in the same order. An order set here goes before the one on
+the Glasshouse dashboard.
+
+---
+
 ## Inputs
 
 Each input button shows the best name the TV has for that port:
@@ -137,7 +151,7 @@ The buttons update when you plug something in. Ports with nothing plugged in are
 ### The Input button
 
 **Input** opens the drawer over whatever is on. Press it again for the next input, or use the arrows; **OK** opens, **Back**
-closes, and it goes away by itself after 10 seconds. The green dot marks the input you are on.
+closes, and it goes away by itself after 10 seconds. The green dot marks the input you are on, and the time is beside the Home button.
 
 - **Up to webOS 10** the drawer is an app of its own, and Glasshouse's Remote Keys gives it the button.
 - **On webOS 11** the button always opens LG's input picker, so the drawer is mounted over that app's folder at each start. LG's files are not changed.

@@ -79,6 +79,19 @@ h1 { font-size: 40px; font-weight: 700; letter-spacing: -.022em; }
 }
 .app.focus i { transform: scale(1.09); box-shadow: 0 0 0 5px #fff; }
 .app.focus b { color: #fff; }
+.app.moving { position: relative; z-index: 1; }
+.app.moving i { transform: scale(1.2) translateY(-8px); box-shadow: 0 0 0 5px #fff, 0 26px 50px rgba(0, 0, 0, .45); }
+
+/* All Apps */
+#library { top: 0; right: 0; bottom: 0; left: 0; border-radius: 0; box-shadow: none; transform: translateY(80px); }
+#library header { display: flex; align-items: baseline; padding: 60px 88px 0; }
+#library .note { color: rgba(255,255,255,.62); }
+#libView { height: 944px; overflow: hidden; margin-top: 8px; padding: 32px 88px 0; }
+#lib { display: flex; flex-wrap: wrap; transition: transform .32s var(--ease); }
+#lib .app { position: relative; height: 226px; }
+.badge { position: absolute; top: -10px; right: -10px; width: 40px; height: 40px; padding: 8px; border-radius: 50%; background: var(--accent); color: #1d1d1f; opacity: 0; transform: scale(.4); transition: transform .25s var(--spring), opacity .2s ease; }
+.badge svg { display: block; width: 24px; height: 24px; }
+.home > .badge { opacity: 1; transform: none; }
 
 /* Inputs */
 #dock { display: flex; align-items: center; padding: 8px 88px 40px 0; }

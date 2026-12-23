@@ -4,7 +4,7 @@
 var GLASSHOUSE = 'http://127.0.0.1:8080', HELPER = 'http://127.0.0.1:8791';
 var $ = function (id) { return document.getElementById(id); };
 var SHEET = { left: 48, top: 756, width: 1824, height: 284 };
-var apps = [], inputs = [], plugs = {}, catalogue = null, seen = '', now = '', focused = null, shown = false, moved = false, idle, retry;
+var apps = [], inputs = [], plugs = {}, catalogue = null, seen = '', now = '', focused = null, shown = false, moved = false, idle, retry, order, picked, h24 = false;
 
 /* ---------- What it shows ---------- */
 function get(url, done) {
@@ -88,6 +88,9 @@ function arrange(c) {
 }
 function load() {
   clearTimeout(retry);
+  get(GLASSHOUSE + '/api/home/store', function (s) {      // as arranged in the launcher
+    s = s && s.values || {}; order = s.appOrder; picked = s.homeApps; h24 = !!s.h24; tick(); draw();
+  });
   get(GLASSHOUSE + '/api/home/catalogue', function (cat) {
     if (!cat || !cat.apps || !cat.devices) return void (retry = setTimeout(load, 5000));      // Glasshouse may still be starting
     catalogue = arrange(cat); draw();
@@ -96,7 +99,7 @@ function load() {
 function draw() {
   if (!catalogue) return;
   // Folders open inside the launcher, and pages are the launcher's to open.
-  var a = orderApps(catalogue.apps).filter(function (x) { return !x.folder && !/^page:/.test(x.id); });
+  var a = orderApps(catalogue.apps, null, order, picked).filter(function (x) { return !x.folder && !/^page:/.test(x.id); });
   var i = nameInputs(shownInputs(catalogue.inputs), plugs), next = JSON.stringify([a, i]), key = focused && focused.key;
   if (next === seen) return;
   seen = next;
@@ -151,6 +154,11 @@ function nextInput() {                              // the Input button again
   var i = inputs.indexOf(focused);
   focus(inputs[(i + 1) % inputs.length] || focused);
 }
+function tick() {
+  var d = new Date(), h = d.getHours();
+  $('clock').textContent = (h24 ? h : h % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2);
+}
+setInterval(tick, 5000); tick();
 function stay() { clearTimeout(idle); idle = setTimeout(leave, 10000); }
 
 /* ---------- Coming and going ---------- */
@@ -176,7 +184,7 @@ function glass(done) {
 }
 function show() {
   if (shown) { moved = true; nextInput(); return stay(); }
-  shown = true; moved = false;
+  shown = true; moved = false; tick();
   [$('apps'), $('inputs')].forEach(function (t) { t.x = 0; t.style.transform = ''; });
   if (focused) focused.classList.remove('focus');
   focused = null;
