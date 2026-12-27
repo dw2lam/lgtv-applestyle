@@ -9,15 +9,19 @@ var root = document.documentElement;
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
 var prefs = { weekend: 'same', offAfter: '0', sleepTimer: '0', sleepAt: 0, appOrder: [], homeApps: {}, appSort: 'name', alwaysOn: false, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
   homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
+var edits = 0;
 function setPref(key, value) {
-  prefs[key] = value;
+  prefs[key] = value; edits++;
   if (GH) GH.storage.set(key, value, function (err) { if (err) toast("Couldn't save that setting"); });
 }
+// Read again whenever Settings opens or the launcher comes back: the helper on the TV changes some too, unannounced.
 var loaded = false;
 function loadPrefs() {
   if (!GH) return begin();
+  var at = edits;
   GH.storage.all(function (err, all) {
     if (err) return void setTimeout(loadPrefs, 3000);      // Glasshouse may still be starting
+    if (loaded && at !== edits) return loadPrefs();        // changed here in the meantime
     var before = prefs.shuffle;
     Object.keys(prefs).forEach(function (k) { if (typeof all[k] === typeof prefs[k]) prefs[k] = all[k]; });
     if (prefs.shuffle !== before) reorder();
@@ -1138,6 +1142,7 @@ function open(name, target) {
   if (name) $('toast').classList.remove('shown');
   if (name === 'browser') buildThumbs();
   if (name === 'library') { buildLibrary(); note(); }
+  if (FORM[name]) loadPrefs();
   if (name === 'standby') { drawPlan(); loadPowerOn(); }
   if (name === 'forecast') { showDays(false); drawForecast(); loadWeather(); }
   PANELS.forEach(function (p) { $(p).classList.toggle('shown', p === name); });
@@ -1274,7 +1279,7 @@ function sleep(on) {
     if (wxRequest) wxRequest.abort();
   } else {
     leaving = false; arrivedAt = Date.now();
-    clockLoop(); schedule(); loadWeather(); loadCatalogue(); touch();
+    loadPrefs(); clockLoop(); schedule(); loadWeather(); loadCatalogue(); touch();
   }
 }
 function covered() { return document.hidden || !!(GH && GH.isCovered()); }
