@@ -211,6 +211,7 @@ apps, films and HDMI inputs are never dimmed. Everything about standby, sleep an
 | Dim at Night, Dim From, Dim To | On, 1 hour after sunset, 25% | Darkens the wallpaper. Sunset follows the weather location; without one it starts at 9 PM. Or pick a fixed hour |
 | Sleep at Night, Sleep From | On, 12 AM | The darker second stage |
 | While Asleep | Dark Photos | Black versions of your photos, or **Screen Off** |
+| On Weekends | Same as Weekdays | **Screen Off** or **Dark Photos** sleeps from the start of Saturday until Wake At on Monday. Any button wakes the TV, and it goes back to sleep once left alone |
 | Photo Brightness | Dark | How bright the brightest parts may be |
 | Change Photo Every | 5 minutes | Each photo also lands in a slightly different place |
 | Backlight | 10% | The level while asleep. Yours comes back on waking |

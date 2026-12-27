@@ -7,7 +7,7 @@ var $ = function (id) { return document.getElementById(id); };
 var root = document.documentElement;
 
 /* ---------- Preferences: kept by Glasshouse, and also shown on its dashboard ---------- */
-var prefs = { offAfter: '0', sleepTimer: '0', sleepAt: 0, appOrder: [], homeApps: {}, appSort: 'name', alwaysOn: false, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
+var prefs = { weekend: 'same', offAfter: '0', sleepTimer: '0', sleepAt: 0, appOrder: [], homeApps: {}, appSort: 'name', alwaysOn: false, idleReturn: '10', nightDim: true, dimFrom: 'sunset1', dimTo: '25', nightSleep: true, sleepFrom: '0', wakeAt: '9', sleepShow: 'photos', sleepLevel: '28', sleepEvery: '300', sleepBacklight: '10', sleepInfo: false, nightAfter: '300',
   homeOpensApps: true, downOpensInputs: true, keep: false, interval: '14400', shuffle: true, shift: true, saverInfo: true, clock: true, h24: false, weather: true, city: '', units: 'auto' };
 function setPref(key, value) {
   prefs[key] = value;
@@ -263,9 +263,16 @@ function dimStart() {
   var set = sunset();
   return set === null ? 21 : (set + +after[1]) % 24;        // 9 PM where there is no sunset to go by
 }
+// From the first minute of Saturday until it is time to wake on Monday.
+function weekend() {
+  var now = new Date(), day = now.getDay();
+  return prefs.weekend !== 'same' && (day === 6 || day === 0 || day === 1 && now.getHours() < +prefs.wakeAt);
+}
+function sleepLook() { return weekend() ? prefs.weekend : prefs.sleepShow; }
 function nightStage() {
   var now = new Date(), h = now.getHours() + now.getMinutes() / 60;
   if (panel || asleep || performance.now() - lastTouch < +prefs.nightAfter * 1000) return '';
+  if (weekend()) return 'sleep';
   if (prefs.nightSleep && within(+prefs.sleepFrom, +prefs.wakeAt, h)) return 'sleep';
   return prefs.nightDim && within(dimStart(), +prefs.wakeAt, h) ? 'dim' : '';
 }
@@ -282,7 +289,7 @@ function dim() {
     if (on) nightTimer = setTimeout(nextDark, 8000);        // once the wallpaper has faded away
     else $('dark').width = $('dark').height = 0;            // gives its memory back
   }
-  tellHelper(!on ? '' : prefs.sleepShow === 'off' ? 'off' : prefs.sleepBacklight === 'keep' ? '' : 'b' + prefs.sleepBacklight);
+  tellHelper(!on ? '' : sleepLook() === 'off' ? 'off' : prefs.sleepBacklight === 'keep' ? '' : 'b' + prefs.sleepBacklight);
 }
 // The Always On helper reads this, and lowers the backlight or switches the screen off.
 function tellHelper(flag) {
@@ -297,7 +304,7 @@ function nextDark() {
   if (!sleeping || !PHOTOS.length) return;
   $('dark').className = '';
   nightTimer = setTimeout(nextDark, Math.max(30, +prefs.sleepEvery) * 1000);
-  if (prefs.sleepShow === 'off') return;
+  if (sleepLook() === 'off') return;
   if (!nightBag.length) {
     nightBag = PHOTOS.map(function (p, i) { return i; });
     for (var i = nightBag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = nightBag[i]; nightBag[i] = nightBag[j]; nightBag[j] = t; }
@@ -906,6 +913,7 @@ for (var hour = 0; hour < 24; hour++) HOURS.push([String(hour), (hour % 12 || 12
 var CHOICES = { interval: INTERVALS, idleReturn: IDLE, dimFrom: [['sunset', 'Sunset'], ['sunset1', '1 hour after sunset'], ['sunset2', '2 hours after sunset']].concat(HOURS), sleepFrom: HOURS, wakeAt: HOURS, nightAfter: [['60', '1 minute'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
   offAfter: [['0', 'TV Default'], ['15', '15 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['120', '2 hours'], ['240', '4 hours']],
   sleepTimer: [['0', 'Off'], ['15', '15 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['90', '1½ hours'], ['120', '2 hours'], ['180', '3 hours']],
+  weekend: [['same', 'Same as Weekdays'], ['off', 'Screen Off'], ['photos', 'Dark Photos']],
   dimTo: [['75', '75%'], ['50', '50%'], ['25', '25%'], ['10', '10%']], sleepShow: [['photos', 'Dark Photos'], ['off', 'Screen Off']], sleepLevel: [['45', 'Brighter'], ['28', 'Dark'], ['14', 'Darkest']],
   sleepEvery: [['60', '1 minute'], ['120', '2 minutes'], ['300', '5 minutes'], ['600', '10 minutes'], ['1800', '30 minutes'], ['3600', '1 hour']],
   sleepBacklight: [['keep', 'Unchanged'], ['50', '50%'], ['25', '25%'], ['10', '10%'], ['0', 'Lowest']],
@@ -923,7 +931,7 @@ var FORM = { settings: [
   ['When Nobody Is Using the TV', [['alwaysOn', 'Always On', drawRows], ['idleReturn', 'Return to Wallpaper'], ['offAfter', 'Turn Off After'],
     ['saverInfo', 'Show Clock and Weather', applyWidgets], ['nightAfter', 'Dim and Sleep After']]],
   ['Dim', [['nightDim', 'Dim at Night', drawRows], ['dimFrom', 'Dim From'], ['dimTo', 'Dim To']]],
-  ['Sleep', [['nightSleep', 'Sleep at Night', drawRows], ['sleepFrom', 'Sleep From'], ['sleepShow', 'While Asleep', drawRows],
+  ['Sleep', [['nightSleep', 'Sleep at Night', drawRows], ['sleepFrom', 'Sleep From'], ['sleepShow', 'While Asleep', drawRows], ['weekend', 'On Weekends', drawRows],
     ['sleepLevel', 'Photo Brightness'], ['sleepEvery', 'Change Photo Every'], ['sleepBacklight', 'Backlight'], ['sleepInfo', 'Show Clock and Weather']]],
   ['Wake', [['wakeAt', 'Wake At'], ['powerOn', 'Start Here at Power-On']]]
 ] };
@@ -941,6 +949,7 @@ function drawPlan() {
   if (dims && !(sleeps && within(+prefs.sleepFrom, +prefs.wakeAt, start))) parts.push('Dims ' + at(start));
   if (sleeps) parts.push((prefs.sleepShow === 'off' ? 'Screen off ' : 'Sleeps ') + at(+prefs.sleepFrom));
   if (parts.length) parts.push('Wakes ' + at(+prefs.wakeAt));
+  if (weekend()) parts = [prefs.weekend === 'off' ? 'Screen off all weekend' : 'Asleep all weekend', 'Wakes Monday ' + at(+prefs.wakeAt)];
   var end = new Date(prefs.sleepAt * 1000);
   $('plan').textContent = prefs.sleepTimer !== '0' ? 'Turns off at ' + at(end.getHours() + end.getMinutes() / 60) : parts.length ? parts.join('  ·  ') : 'Stays bright all night';
 }
@@ -951,9 +960,9 @@ function pointless(key) {
   if (key === 'interval' || key === 'shuffle') return prefs.keep;
   if (key === 'offAfter') return prefs.alwaysOn;
   if (key === 'dimFrom' || key === 'dimTo') return !prefs.nightDim;
-  if (key === 'wakeAt' || key === 'nightAfter') return !prefs.nightDim && !prefs.nightSleep;
+  if (key === 'wakeAt' || key === 'nightAfter') return !prefs.nightDim && !prefs.nightSleep && prefs.weekend === 'same';
   if (key === 'sleepFrom' || key === 'sleepShow') return !prefs.nightSleep;
-  return /^sleep(?!Timer)/.test(key) && (!prefs.nightSleep || prefs.sleepShow === 'off');
+  return /^sleep(?!Timer)/.test(key) && prefs.weekend !== 'photos' && (!prefs.nightSleep || prefs.sleepShow === 'off');
 }
 function choice(key) {
   for (var i = 0; i < CHOICES[key].length; i++) if (CHOICES[key][i][0] === prefs[key]) return i;

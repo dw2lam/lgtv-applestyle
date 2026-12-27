@@ -521,6 +521,27 @@
       ]
     },
     {
+      "key": "weekend",
+      "type": "select",
+      "label": "On weekends",
+      "help": "What an unused TV does from the start of Saturday until the wake time on Monday. Any button wakes it, and it goes back to sleep once left alone.",
+      "default": "same",
+      "options": [
+        {
+          "value": "same",
+          "label": "Same as Weekdays"
+        },
+        {
+          "value": "off",
+          "label": "Screen Off"
+        },
+        {
+          "value": "photos",
+          "label": "Dark Photos"
+        }
+      ]
+    },
+    {
       "key": "sleepLevel",
       "type": "select",
       "label": "Photo brightness while asleep",
